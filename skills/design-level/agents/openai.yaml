@@ -1,0 +1,4 @@
+interface:
+  display_name: EventStorming · Design Level
+  short_description: Odkryj niezmienniki i granice agregatów
+  default_prompt: Użyj $design-level do sprawdzenia reguł i granic spójności dla wybranego procesu.

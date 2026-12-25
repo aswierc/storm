@@ -1,0 +1,215 @@
+"""Offline, read-only HTML view for a domain discovery board."""
+
+from base64 import b64encode
+from collections import defaultdict
+from hashlib import sha256
+from html import escape
+
+KINDS = {
+    "actor": ("Aktor", "#fff3a7"), "command": ("Komenda", "#b6ddff"),
+    "aggregate": ("Agregat", "#ffed88"), "invariant": ("Niezmiennik", "#fff4c0"),
+    "event": ("Zdarzenie", "#ffbf7e"), "policy": ("Polityka", "#dfc4ff"),
+    "read-model": ("Model odczytu", "#b2edc7"), "external": ("System zewnętrzny", "#f7b7cc"),
+    "context": ("Kontekst", "#bce6e6"), "term": ("Pojęcie", "#e0e9fb"),
+    "requirement": ("Wymaganie", "#fafafa"), "decision": ("Decyzja", "#d0e7dc"),
+    "hotspot": ("Hot spot", "#ff9aab"),
+}
+STAGES = {
+    "domain-discovery": ("Odkrywanie domeny", "event hotspot requirement term actor context decision"),
+    "big-picture": ("Obraz całości", "event hotspot actor external context term"),
+    "process-level": ("Przebieg procesu", "event hotspot actor command policy read-model external"),
+    "design-level": ("Projektowanie", "event command aggregate invariant policy read-model hotspot decision"),
+    "context-mapping": ("Mapa kontekstów", "context external event term hotspot decision"),
+}
+STATUS = {
+    "confirmed": "Potwierdzone", "proposed": "Propozycja", "open": "Otwarte",
+    "disputed": "Sporne", "resolved": "Rozstrzygnięte", "superseded": "Nieaktualne",
+}
+
+_STYLE = """
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:#202e37;background:#f6f7f6;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
+header,nav,main{padding-inline:clamp(16px,3vw,54px)}
+header{background:white;padding-block:28px 20px}
+h1,h2,h3,h4,p{margin:0}
+h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.03em;line-height:1.2}
+header>p,h3,.type{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:700}
+header>p{color:#176856;margin-bottom:5px}
+.intro,nav,.type{display:flex;align-items:center;gap:10px}
+.intro{align-items:flex-start;gap:24px;flex-wrap:wrap}
+.intro p{margin-top:14px;max-width:65ch;white-space:pre-wrap}
+.intro b{display:block;color:#54616b;font-size:13px}
+nav{flex-wrap:wrap;background:white;padding-block:10px 14px;border-bottom:1px solid #d5dad9}
+input,select,button{padding:9px 12px;border:1px solid #bdc9ca;border-radius:7px;background:white;
+  font:inherit;font-size:14px;color:inherit;min-width:0;max-width:100%}
+input{width:min(100%,320px)}
+button,select{cursor:pointer}
+button:enabled:hover,select:hover{background:#f3f6f6}
+button:disabled{opacity:.42;cursor:default}
+output{color:#506068;font-size:14px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+main{display:flex;align-items:flex-start;gap:20px;overflow-x:auto;padding-block:22px 40px;
+  background:radial-gradient(#d7dfdc .8px,transparent 1px) 0 0/16px 16px}
+section{flex:0 0 290px;min-width:0}
+section>h2{font-size:16px;border-bottom:2px solid #aebebd;padding-bottom:8px}
+h3{margin-top:18px;color:#4b6067}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,265px),1fr));gap:14px;margin-top:12px}
+main.single section{flex:auto}
+article{min-width:0;align-self:start;padding:15px 16px;border-radius:3px;box-shadow:0 2px 3px #1a28361c,0 6px 12px #1a283609;
+  border:1px solid #20304013;scroll-margin:22px}
+article:target,article:focus-visible{outline:3px solid #0b6252;outline-offset:3px}
+.type{justify-content:space-between}
+.type b{font:600 13px ui-monospace,monospace;text-transform:none;letter-spacing:0}
+h4{font-size:18px;line-height:1.3;margin:10px 0 12px;white-space:pre-wrap}
+.meta,details,.links{font-size:13px}
+.status{font-weight:600}
+.status:before{content:"";display:inline-block;width:8px;height:8px;background:#62717b;border-radius:100%;margin-right:6px}
+.confirmed:before,.resolved:before{background:#11604b}
+.open:before,.disputed:before{background:#a5282a}
+.proposed:before{background:#674094}
+details,.links{margin-top:10px;border-top:1px solid #202e3730;padding-top:8px}
+summary{cursor:pointer}
+details p{white-space:pre-wrap;margin-top:6px}
+.links a{display:block;color:inherit;text-underline-offset:3px;margin-bottom:3px}
+.links a+a{margin-top:8px}
+@media(max-width:680px){
+  header{padding-block:20px 10px}.intro{gap:0;display:block}
+  nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  input{width:100%;grid-column:1/-1}select{font-size:13px;padding:8px 4px}
+  main{display:grid;grid-template-columns:100%;gap:30px}
+}
+@media print{
+  @page{size:landscape;margin:12mm}
+  body{background:white;print-color-adjust:exact}nav{display:none}
+  header,main{padding:0 0 12px}main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;background:none}
+  article{break-inside:avoid;box-shadow:none;border:1px solid #8a9394}
+  main.single section{grid-column:1/-1}
+  h2,h3{break-after:avoid}
+}
+"""
+
+_SCRIPT = """
+const board=document.querySelector('main'), search=document.querySelector('input'),
+      phase=document.querySelector('#phase'), state=document.querySelector('#state'),
+      count=document.querySelector('output'), reset=document.querySelector('button'),
+      prev=document.querySelector('#prev'), next=document.querySelector('#next'),
+      cards=Array.from(board.querySelectorAll('article'));
+function navigation(){
+  const end=board.scrollWidth-board.clientWidth;
+  prev.hidden=next.hidden=end<2;
+  prev.disabled=board.scrollLeft<1;
+  next.disabled=board.scrollLeft>=end-1;
+}
+function move(direction){
+  const cols=board.querySelectorAll('section:not([hidden])');
+  if(cols.length>1) board.scrollLeft+=direction*(cols[1].offsetLeft-cols[0].offsetLeft);
+}
+prev.onclick=()=>move(-1);
+next.onclick=()=>move(1);
+board.onscroll=window.onresize=navigation;
+function filter(){
+  const q=search.value.trim().toLocaleLowerCase('pl'), kinds=phase.value.split(' ');
+  let visible=0, columns=0;
+  for(const card of cards){
+    const text=card.parentElement.dataset.lane+' '+card.textContent;
+    card.hidden=(phase.value && !kinds.includes(card.dataset.kind)) ||
+        (state.value && state.value!==card.dataset.state) || !text.toLocaleLowerCase('pl').includes(q);
+    if(!card.hidden) visible++;
+  }
+  for(const group of board.querySelectorAll('.group,section')){
+    group.hidden=!group.querySelector('article:not([hidden])');
+    if(!group.hidden && group.tagName==='SECTION') columns++;
+  }
+  board.classList.toggle('single',columns===1);
+  count.textContent='Karty '+visible+' / '+cards.length;
+  reset.hidden=!q && !phase.value && !state.value;
+  board.querySelector('#empty').hidden=visible>0;
+  board.scrollLeft=0;
+  navigation();
+}
+function clearFilters(){search.value=phase.value=state.value='';filter();}
+search.oninput=phase.onchange=state.onchange=filter;
+reset.onclick=clearFilters;
+board.addEventListener('click',e=>{
+  const link=e.target.closest('a');
+  if(link && document.getElementById(link.hash.slice(1)).hidden) clearFilters();
+});
+filter();
+"""
+
+
+def _card(card, anchors, links):
+    kind, state, key = card["kind"], card["status"], card["id"]
+    label, color = KINDS[kind]
+    extra = ""
+    if card.get("note") or card.get("source"):
+        extra = '<details><summary>Szczegóły</summary>'
+        if card.get("note"):
+            extra += f'<p>{escape(card["note"])}</p>'
+        if card.get("source"):
+            extra += f'<p>Źródło · {escape(card["source"])}</p>'
+        extra += '</details>'
+    if links:
+        extra += '<div class="links">' + "".join(links) + '</div>'
+    return f"""<article id="{anchors[key]}" tabindex="-1" data-kind="{escape(kind)}"
+      data-state="{escape(state)}" style="background:{color}">
+      <div class="type">{label} <b>{escape(key)}</b></div>
+      <h4>{escape(card["text"])}</h4>
+      <div class="meta"><span class="status {escape(state)}">{STATUS[state]}</span></div>
+      {extra}</article>"""
+
+
+def render(model: dict) -> str:
+    """Return a self-contained HTML page for a validated v1 board."""
+    cards = model["cards"]
+    anchors = {card["id"]: f"card-{i}" for i, card in enumerate(cards)}
+    links = defaultdict(list)
+    for link in model["links"]:
+        target = link["to"]
+        links[link["from"]].append(
+            f'<a href="#{anchors[target]}">{escape(link["label"])} → <b>{escape(target)}</b>'
+            f' · {STATUS[link["status"]]}</a>')
+    steps = defaultdict(lambda: defaultdict(list))
+    for card in cards:
+        steps[card.get("step")][card.get("lane", "")].append(card)
+    parts = []
+    order = {kind: i for i, kind in enumerate(KINDS)}
+    for step in sorted(steps, key=lambda n: (n is None, n)):
+        heading = f"Krok {step}" if step is not None else "Bez kroku"
+        parts.append(f'<section><h2>{heading}</h2>')
+        for lane, group in steps[step].items():
+            parts.append('<div class="group">')
+            if lane:
+                parts.append(f'<h3>{escape(lane)}</h3>')
+            parts.append(f'<div class="cards" data-lane="{escape(lane)}">')
+            for card in sorted(group, key=lambda c: order[c["kind"]]):
+                parts.append(_card(card, anchors, links[card["id"]]))
+            parts.append('</div></div>')
+        parts.append('</section>')
+    phases = "".join(f'<option value="{kinds}">{name}</option>' for name, kinds in STAGES.values())
+    states = "".join(f'<option value="{key}">{name}</option>' for key, name in STATUS.items())
+    title = escape(model["title"])
+    intro = "".join(f'<p><b>{label}</b>{escape(model[key])}</p>'
+                    for key, label in (("focus", "Zakres"), ("next", "Następny krok")) if model.get(key))
+    paused = "".join(f'<p><b>{STAGES[stage][0]}</b> · {escape(note)}</p>'
+                     for stage, note in model.get("paused", {}).items())
+    if paused:
+        paused = f'<details><summary>Wstrzymane etapy</summary>{paused}</details>'
+    empty = "Brak kart dla wybranych filtrów." if cards else "Tablica jest pusta."
+    digest = b64encode(sha256(_SCRIPT.encode()).digest()).decode()
+    return f"""<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{digest}';
+ style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{title}</title><style>{_STYLE}</style></head>
+<body><header><p>{STAGES[model["stage"]][0]}</p><h1>{title}</h1><div class="intro">{intro}</div>{paused}</header>
+<nav aria-label="Filtry tablicy">
+<input type="search" placeholder="Szukaj na tablicy…" aria-label="Szukaj na tablicy">
+<select id="phase" aria-label="Widok etapu"><option value="">Cała tablica</option>{phases}</select>
+<select id="state" aria-label="Status karty"><option value="">Wszystkie statusy</option>{states}</select>
+<button hidden>Wyczyść filtry</button><output aria-live="polite"></output>
+<button id="prev" hidden aria-label="Poprzedni krok">←</button>
+<button id="next" hidden aria-label="Następny krok">→</button></nav>
+<main tabindex="0" aria-label="Oś czasu">{''.join(parts)}<p id="empty"{' hidden' if cards else ''}>{empty}</p></main>
+<script>{_SCRIPT}</script></body></html>"""

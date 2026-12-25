@@ -1,0 +1,4 @@
+interface:
+  display_name: EventStorming · Discovery
+  short_description: Odkrywaj wymagania, zdarzenia i otwarte pytania
+  default_prompt: Użyj $domain-discovery i przeprowadź ze mną wywiad o procesie biznesowym, po jednym pytaniu.
