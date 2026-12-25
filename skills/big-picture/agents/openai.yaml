@@ -1,4 +1,4 @@
 interface:
-  display_name: EventStorming · Big Picture
-  short_description: Uporządkuj zdarzenia i znajdź luki w historii
-  default_prompt: Użyj $big-picture, żeby wspólnie uporządkować zdarzenia na osi czasu i znaleźć luki.
+  display_name: "EventStorming · Big Picture"
+  short_description: "Order domain events and find gaps in the story"
+  default_prompt: "Use $big-picture to organize our timeline and identify the most important gap."

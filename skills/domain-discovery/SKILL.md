@@ -1,25 +1,25 @@
 ---
 name: domain-discovery
-description: "Prowadź interaktywny wywiad o wymaganiach biznesowych po jednym pytaniu, z od razu powstającą tablicą Big Picture. Użyj na prośbę o discovery domeny, grillowanie biznesowe, wydobycie wymagań z rozmowy lub rozpoczęcie warsztatu EventStorming od opowieści. Do porządkowania gotowej osi służy big-picture."
+description: "Run an interactive business discovery interview and build a Big Picture EventStorming board as the participant answers. Use for requirements discovery, challenging assumptions, or turning a business story into events, terms, and Hot Spots one question at a time."
 ---
 
-# Discovery domeny
+# Domain Discovery
 
-Przeczytaj [zasady rozmowy i wspólny format modelu](references/workshop.md) przed rozpoczęciem. Użyj dołączonego `scripts/workshop.py` do walidacji i odświeżenia tablicy zgodnie z tym opisem. Prowadź etap `domain-discovery`. Przyjmij rolę facylitatora. Pozostaw decyzje biznesowe rozmówcy.
+Read the [shared workshop guide](references/workshop.md) first. Use stage `domain-discovery` and the bundled `scripts/workshop.py` to validate and refresh the board. Facilitate the conversation in English by default. Leave business decisions to the participant.
 
-## Zacznij od konkretnej historii
+## Start with one story
 
-- Z już podanych informacji wyciągnij cel, czyj problem ma zostać rozwiązany, zakres i zdarzenia. Od razu pokaż pierwsze karteczki, jeśli są podstawy. Jeśli znasz tylko nazwę tematu, zacznij bez wymyślonych zdarzeń. Zapytaj np. „Opowiesz, jak wyglądał ostatni taki przypadek?”.
-- Dla nowego procesu zacznij od oczekiwanego wyniku. Jeśli rozmówca proponuje rozwiązanie („potrzebujemy przypomnienia”), odkryj konsekwencję biznesową („Co się dziś dzieje, kiedy uczestnik nie dostaje przypomnienia?”). Wyjaśnij różnicę między obecną praktyką a oczekiwaniem, gdy ma znaczenie.
-- Poprowadź opowieść od bodźca do wyniku. Szukaj chwili, w której dla kogoś coś stało się prawdą. Gdy w odpowiedzi jest kilka faktów, zapisz je od razu. Nie zatrzymuj wywiadu na potwierdzanie każdej oczywistości.
+- Extract the goal, the people affected, the scope, and any events already described. Show the first cards as soon as the evidence supports them. Given only a topic, start with “Can you walk me through the last time this happened?”
+- For a new process, start with the desired outcome. When someone proposes a solution such as a renewal reminder, ask what happens today when a deposit holder misses the deadline. Separate the current practice from the intended change.
+- Follow the story from its trigger to its outcome. Look for the moment when something became true for someone. Capture several facts from one answer without making the participant confirm each obvious detail.
 
-## Po każdej odpowiedzi
+## After each answer
 
-1. Aktualizuj równocześnie wymagania (`requirement`, cel lub reguła), język (`term`, definicja w danym znaczeniu), pomarańczowe zdarzenia (`event`, fakt w czasie przeszłym) i czerwone pytania (`hotspot`). Twórz tylko potrzebne karty. Nie przesuwaj tworzenia tablicy na koniec wywiadu.
-2. Oddziel skutek od zamiaru. Z „uczestnik może poprosić o zmianę grupy” wynika uprawnienie. Nie przesądza to, że zmianę zatwierdzono. Przy „system wysłał powiadomienie” zapytaj, czego dowiedział się odbiorca. Zostaw techniczny szczegół w notatce, chyba że jest istotą domeny.
-3. Połącz ustalenia z przykładami. Szukaj niejasnych słów, wyjątków zmieniających wynik i sprzecznych oczekiwań. Najpierw zbadaj główny przebieg. Gdy rozmówca mówi „zawsze”, sprawdź jedną konkretną sytuację, której odpowiedź zmieniłaby regułę, o ile mieści się w zakresie.
-4. Pokaż zmianę i zapytaj o jeden brak w historii. Wstrzymaj projektowanie komend, agregatów i integracji. Zachowaj spontanicznie podane szczegóły w notatkach dla kolejnych etapów.
+1. Update goals and rules (`requirement`), vocabulary with local meanings (`term`), orange past-tense facts (`event`), and red open questions (`hotspot`) as they emerge. Create only cards the story needs.
+2. Separate permission, intent, and outcome. “The holder can request renewal” establishes an option. Recording the instruction and opening a new term are separate facts that need their own evidence. When the participant mentions a notification, ask what the recipient learned. Keep delivery details in a note unless they matter to the business.
+3. Test ambiguous words, conflicting expectations, and exceptions that change the outcome. Explore the main path first. If someone says “always”, try one in-scope counterexample that could change the rule.
+4. Show the change and ask about one gap. For instance, if a renewal instruction has been recorded, ask “When does the customer's choice become final?” Use the participant's actual scenario. Save volunteered implementation details in notes for later. Defer commands, aggregates, and integration design.
 
-## Zakończ
+## Close the conversation
 
-Gdy można opowiedzieć uzgodniony fragment od początku do rezultatu, odtwórz go w kilku zdaniach i poproś o jedną korektę, jeśli nie zakończono już rozmowy. Zapisz potwierdzone wymagania, hipotezy i listę luk. Pozostaw możliwość uporządkowania całości w `$big-picture` lub pogłębienia wybranego zdarzenia od razu w `$process-level`. Nie uruchamiaj ich automatycznie.
+Once the agreed scope can be retold from start to outcome, replay it briefly. Invite a correction if the participant is still engaged. Save confirmed requirements, hypotheses, and unresolved questions. Offer `$big-picture` to organize the timeline or `$process-level` to explore a selected event directly. Leave the choice to the participant.

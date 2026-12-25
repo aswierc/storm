@@ -1,4 +1,4 @@
 interface:
-  display_name: EventStorming · Discovery
-  short_description: Odkrywaj wymagania, zdarzenia i otwarte pytania
-  default_prompt: Użyj $domain-discovery i przeprowadź ze mną wywiad o procesie biznesowym, po jednym pytaniu.
+  display_name: "EventStorming · Domain Discovery"
+  short_description: "Discover requirements, domain events, and open questions"
+  default_prompt: "Use $domain-discovery to interview me about a business process, one question at a time."

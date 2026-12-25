@@ -6,24 +6,24 @@ from hashlib import sha256
 from html import escape
 
 KINDS = {
-    "actor": ("Aktor", "#fff3a7"), "command": ("Komenda", "#b6ddff"),
-    "aggregate": ("Agregat", "#ffed88"), "invariant": ("Niezmiennik", "#fff4c0"),
-    "event": ("Zdarzenie", "#ffbf7e"), "policy": ("Polityka", "#dfc4ff"),
-    "read-model": ("Model odczytu", "#b2edc7"), "external": ("System zewnętrzny", "#f7b7cc"),
-    "context": ("Kontekst", "#bce6e6"), "term": ("Pojęcie", "#e0e9fb"),
-    "requirement": ("Wymaganie", "#fafafa"), "decision": ("Decyzja", "#d0e7dc"),
-    "hotspot": ("Hot spot", "#ff9aab"),
+    "actor": ("Actor", "#fff3a7"), "command": ("Command", "#b6ddff"),
+    "aggregate": ("Aggregate", "#ffed88"), "invariant": ("Invariant", "#fff4c0"),
+    "event": ("Domain Event", "#ffbf7e"), "policy": ("Policy", "#dfc4ff"),
+    "read-model": ("Read Model", "#b2edc7"), "external": ("External System", "#f7b7cc"),
+    "context": ("Bounded Context", "#bce6e6"), "term": ("Term", "#e0e9fb"),
+    "requirement": ("Requirement", "#fafafa"), "decision": ("Decision", "#d0e7dc"),
+    "hotspot": ("Hot Spot", "#ff9aab"),
 }
 STAGES = {
-    "domain-discovery": ("Odkrywanie domeny", "event hotspot requirement term actor context decision"),
-    "big-picture": ("Obraz całości", "event hotspot actor external context term"),
-    "process-level": ("Przebieg procesu", "event hotspot actor command policy read-model external"),
-    "design-level": ("Projektowanie", "event command aggregate invariant policy read-model hotspot decision"),
-    "context-mapping": ("Mapa kontekstów", "context external event term hotspot decision"),
+    "domain-discovery": ("Domain Discovery", "event hotspot requirement term actor context decision"),
+    "big-picture": ("Big Picture", "event hotspot actor external context term"),
+    "process-level": ("Process Level", "event hotspot actor command policy read-model external"),
+    "design-level": ("Design Level", "event command aggregate invariant policy read-model hotspot decision"),
+    "context-mapping": ("Context Mapping", "context external event term hotspot decision"),
 }
 STATUS = {
-    "confirmed": "Potwierdzone", "proposed": "Propozycja", "open": "Otwarte",
-    "disputed": "Sporne", "resolved": "Rozstrzygnięte", "superseded": "Nieaktualne",
+    "confirmed": "Confirmed", "proposed": "Proposed", "open": "Open",
+    "disputed": "Disputed", "resolved": "Resolved", "superseded": "Superseded",
 }
 
 _STYLE = """
@@ -108,12 +108,12 @@ prev.onclick=()=>move(-1);
 next.onclick=()=>move(1);
 board.onscroll=window.onresize=navigation;
 function filter(){
-  const q=search.value.trim().toLocaleLowerCase('pl'), kinds=phase.value.split(' ');
+  const q=search.value.trim().toLocaleLowerCase('en'), kinds=phase.value.split(' ');
   let visible=0, columns=0;
   for(const card of cards){
     const text=card.parentElement.dataset.lane+' '+card.textContent;
     card.hidden=(phase.value && !kinds.includes(card.dataset.kind)) ||
-        (state.value && state.value!==card.dataset.state) || !text.toLocaleLowerCase('pl').includes(q);
+        (state.value && state.value!==card.dataset.state) || !text.toLocaleLowerCase('en').includes(q);
     if(!card.hidden) visible++;
   }
   for(const group of board.querySelectorAll('.group,section')){
@@ -121,7 +121,7 @@ function filter(){
     if(!group.hidden && group.tagName==='SECTION') columns++;
   }
   board.classList.toggle('single',columns===1);
-  count.textContent='Karty '+visible+' / '+cards.length;
+  count.textContent='Showing '+visible+' of '+cards.length+(cards.length===1?' card':' cards');
   reset.hidden=!q && !phase.value && !state.value;
   board.querySelector('#empty').hidden=visible>0;
   board.scrollLeft=0;
@@ -143,11 +143,11 @@ def _card(card, anchors, links):
     label, color = KINDS[kind]
     extra = ""
     if card.get("note") or card.get("source"):
-        extra = '<details><summary>Szczegóły</summary>'
+        extra = '<details><summary>Details</summary>'
         if card.get("note"):
             extra += f'<p>{escape(card["note"])}</p>'
         if card.get("source"):
-            extra += f'<p>Źródło · {escape(card["source"])}</p>'
+            extra += f'<p>Source · {escape(card["source"])}</p>'
         extra += '</details>'
     if links:
         extra += '<div class="links">' + "".join(links) + '</div>'
@@ -175,7 +175,7 @@ def render(model: dict) -> str:
     parts = []
     order = {kind: i for i, kind in enumerate(KINDS)}
     for step in sorted(steps, key=lambda n: (n is None, n)):
-        heading = f"Krok {step}" if step is not None else "Bez kroku"
+        heading = f"Step {step}" if step is not None else "No step assigned"
         parts.append(f'<section><h2>{heading}</h2>')
         for lane, group in steps[step].items():
             parts.append('<div class="group">')
@@ -190,26 +190,26 @@ def render(model: dict) -> str:
     states = "".join(f'<option value="{key}">{name}</option>' for key, name in STATUS.items())
     title = escape(model["title"])
     intro = "".join(f'<p><b>{label}</b>{escape(model[key])}</p>'
-                    for key, label in (("focus", "Zakres"), ("next", "Następny krok")) if model.get(key))
+                    for key, label in (("focus", "Focus"), ("next", "Next step")) if model.get(key))
     paused = "".join(f'<p><b>{STAGES[stage][0]}</b> · {escape(note)}</p>'
                      for stage, note in model.get("paused", {}).items())
     if paused:
-        paused = f'<details><summary>Wstrzymane etapy</summary>{paused}</details>'
-    empty = "Brak kart dla wybranych filtrów." if cards else "Tablica jest pusta."
+        paused = f'<details><summary>Paused stages</summary>{paused}</details>'
+    empty = "No cards match these filters." if cards else "This board is empty."
     digest = b64encode(sha256(_SCRIPT.encode()).digest()).decode()
     return f"""<!doctype html>
-<html lang="pl"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{digest}';
  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>{title}</title><style>{_STYLE}</style></head>
 <body><header><p>{STAGES[model["stage"]][0]}</p><h1>{title}</h1><div class="intro">{intro}</div>{paused}</header>
-<nav aria-label="Filtry tablicy">
-<input type="search" placeholder="Szukaj na tablicy…" aria-label="Szukaj na tablicy">
-<select id="phase" aria-label="Widok etapu"><option value="">Cała tablica</option>{phases}</select>
-<select id="state" aria-label="Status karty"><option value="">Wszystkie statusy</option>{states}</select>
-<button hidden>Wyczyść filtry</button><output aria-live="polite"></output>
-<button id="prev" hidden aria-label="Poprzedni krok">←</button>
-<button id="next" hidden aria-label="Następny krok">→</button></nav>
-<main tabindex="0" aria-label="Oś czasu">{''.join(parts)}<p id="empty"{' hidden' if cards else ''}>{empty}</p></main>
+<nav aria-label="Board filters">
+<input type="search" placeholder="Search the board…" aria-label="Search the board">
+<select id="phase" aria-label="Stage view"><option value="">Entire board</option>{phases}</select>
+<select id="state" aria-label="Card status"><option value="">All statuses</option>{states}</select>
+<button hidden>Clear filters</button><output aria-live="polite"></output>
+<button id="prev" hidden aria-label="Previous step">←</button>
+<button id="next" hidden aria-label="Next step">→</button></nav>
+<main tabindex="0" aria-label="Timeline">{''.join(parts)}<p id="empty"{' hidden' if cards else ''}>{empty}</p></main>
 <script>{_SCRIPT}</script></body></html>"""

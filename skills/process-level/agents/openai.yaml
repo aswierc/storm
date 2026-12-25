@@ -1,4 +1,4 @@
 interface:
-  display_name: EventStorming · Process Level
-  short_description: Przejdź proces zdarzenie po zdarzeniu
-  default_prompt: Użyj $process-level i przejdź ze mną wybrany proces po jednej karteczce.
+  display_name: "EventStorming · Process Level"
+  short_description: "Trace decisions and triggers one event at a time"
+  default_prompt: "Use $process-level to explore one event at a time and identify who made each decision."

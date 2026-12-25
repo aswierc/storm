@@ -1,25 +1,28 @@
 ---
 name: design-level
-description: "Prowadź Software Design EventStorming krok po kroku. Użyj do odkrywania niezmienników biznesowych, sprawdzania granic spójności i agregatów DDD, analizy decyzji, odmów, równoczesnych działań oraz stanów przejściowych dla wybranego procesu. Zakończ na modelu i dokumentacji."
+description: "Facilitate Software Design EventStorming for a process or rule. Use to discover invariants, test consistency and aggregate boundaries, and reason about refusal, concurrent decisions, or temporary states. Produce an architecture model and rationale."
 ---
 
-# Software Design Level
+# Design Level
 
-Przeczytaj [zasady rozmowy i wspólny format modelu](references/workshop.md). Użyj dołączonego `scripts/workshop.py` do walidacji i odświeżenia tablicy zgodnie z tym opisem. Wybierz etap `design-level`. Pracuj nad jedną decyzją biznesową naraz. Nie wybieraj technologii, wzorca składowania ani topologii wdrożenia.
+Read the [shared workshop guide](references/workshop.md). Use stage `design-level` and the bundled `scripts/workshop.py` to validate and refresh the board. Explore one business decision at a time in English by default. Keep technology, storage, and deployment choices out of the workshop.
 
-## Zacznij od decyzji
+## Start with a decision
 
-1. Wybierz wskazaną komendę, jej przyczynę i możliwy skutek. Zachowaj powiązania z procesem. Gdy zaczynasz od samej reguły, ustal na jakim konkretnym działaniu można ją złamać. Jeśli zakres jest niejasny, poproś o jeden przypadek.
-2. Odkryj, kiedy decyzji trzeba odmówić. Sprawdź słowa „zawsze”, „nigdy”, „tylko jeden” i „musi” na przykładzie. Ustal jednostkę, zakres i moment obowiązywania ograniczenia. Rozróżnij wymóg biznesowy, stosowaną praktykę i oczekiwany czas reakcji. Zadawaj po jednym pytaniu.
-3. Sformułuj kandydata na `invariant` jako warunek w języku biznesu, z zakresem i chwilą oceny. W `note` opisz stan początkowy, działanie, dopuszczalny skutek i zakazaną sytuację. Ustal, kto ma rozstrzygające dane. Źródło i kontrprzykład są ważniejsze od nazwy wzorca.
+1. Select the requested command, its trigger, and a possible outcome. Preserve links to the process. Given a rule alone, identify the action that could violate it. Ask for a concrete case if the scope is unclear.
+2. Discover when the decision must be refused. Test “always”, “never”, “only one”, and “must” with concrete examples. Establish what the constraint applies to and when it must hold. Distinguish business requirements from current practice and response-time targets. Ask one question per turn.
+3. Express a candidate `invariant` in business language. State its scope and evaluation point. In `note`, record the starting state, action, permitted result, and forbidden result. Identify who has authoritative evidence.
 
-## Sprawdź granicę
+## Test the boundary
 
-- Sprawdź dwa równoczesne żądania, jeżeli mogą złamać regułę. Przykład pytania „Co się stanie, jeśli dwie osoby jednocześnie spróbują zająć ostatnie miejsce na zajęciach ceramicznych?”. Przy ograniczeniu do głównego przebiegu odłóż tę próbę i oznacz niezweryfikowaną część jako hipotezę.
-- Dopytaj o dopuszczalny stan przejściowy tylko tam, gdzie zmienia model. Jeśli opóźnienie jest akceptowalne, odkryj termin, odpowiedzialność, moment zakończenia i sposób postępowania po niepowodzeniu. Wydziel `policy` dla reakcji oraz lokalną regułę dla dozwolonego stanu. Nie ustanawiaj atomowości na podstawie słowa „musi”.
-- Szukaj najmniejszej granicy obejmującej dane i zachowanie potrzebne do ochrony niezmiennika. Sprawdź tożsamość, cykl życia oraz niezależnie modyfikowane elementy. Nie utożsamiaj rzeczownika, tabeli, procesu, Bounded Contextu ani zewnętrznego systemu z agregatem.
-- Przy dwóch źródłach decyzji sprawdź, kto może zagwarantować warunek i jak długo ważne jest potwierdzenie. Gdy jedna strona nie ma kontroli nad całością, oznacz nierozstrzygnięte ryzyko jako `hotspot`. Nie obiecuj globalnej spójności na podstawie odczytu lub otrzymania wcześniejszego zdarzenia.
+- If simultaneous requests could violate the rule, try a concrete collision. For a term deposit, ask “What should happen if the holder changes the instruction just as maturity processing begins?” If the participant only wants the main path, park this test and mark the unverified part as a hypothesis.
+- Distinguish the safety rule from the decision that resolves the race. A rule forbidding both renewal and payout of the same principal for one term leaves the cutoff and precedence open. Keep those questions separate.
+- Explore temporary states when they affect the model. If delay is acceptable, establish the deadline, owner, completion signal, and failure response one at a time. Capture reactions as a `policy` and identify which local rule must hold throughout. The word “must” alone does not establish atomicity.
+- Seek the smallest boundary containing the behavior and knowledge needed to enforce the rule. Test identity, lifecycle, and independent changes. A noun, table, process, external system, or Bounded Context alone is insufficient evidence for an aggregate.
+- When authority is split, check who guarantees the condition and how long a confirmation remains valid. Flag unresolved risk as a `hotspot`. A prior read or event alone cannot establish global consistency.
 
-## Zachowaj uzasadnienie
+## Record the reasoning
 
-Zapisz `aggregate` jako propozycję dopóki granica nie jest uzgodniona. Podaj w `note` jego tożsamość, odpowiedzialność, niezbędny stan i dopuszczalne przejścia. Połącz jawnie komendę z agregatem, agregat z chronionym niezmiennikiem i skutkiem decyzji. Reguła potwierdzona przez biznes nie potwierdza automatycznie projektu agregatu. Zapisz ważny wybór, odrzuconą alternatywę i konsekwencję jako `decision` ze statusem i źródłem. Dla zatwierdzonej reguły opisz zwięźle przypadek dozwolony i zabroniony, oznaczając przykłady wymyślone do weryfikacji. Nie wymyślaj zdarzenia odmowy, jeśli brak zmiany wystarcza. Zachowaj nierozstrzygnięte granice do kolejnej rozmowy.
+Keep an `aggregate` proposed until its boundary is agreed. Capture identity, responsibility, minimum state, and allowed transitions in `note`. Link the command to the aggregate and the aggregate to the invariant and outcome. Confirming a rule leaves the design open for review.
+
+Record significant choices, rejected alternatives, and consequences in a `decision` with a status and source. Give one allowed and one forbidden example for an accepted rule. Label invented examples for validation. Avoid inventing a refusal event when nothing changes. Preserve open boundary questions for the next discussion.

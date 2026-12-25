@@ -1,4 +1,4 @@
 interface:
-  display_name: DDD · Context Mapping
-  short_description: Zbadaj granice kontekstów i zależności między nimi
-  default_prompt: Użyj $context-mapping i pomóż mi ustalić granice kontekstów oraz ich relacje.
+  display_name: "DDD · Context Mapping"
+  short_description: "Map context boundaries and model dependencies"
+  default_prompt: "Use $context-mapping to explore where business terms change meaning and who owns each decision."

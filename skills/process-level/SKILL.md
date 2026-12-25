@@ -1,28 +1,29 @@
 ---
 name: process-level
-description: "Prowadź Process Level EventStorming krok po kroku. Użyj, gdy użytkownik chce zejść z Big Picture do pojedynczego procesu, przejść zdarzenia po kolei, odkryć komendy, aktorów, polityki, systemy zewnętrzne i informacje potrzebne do decyzji albo przećwiczyć ich rozróżnianie."
+description: "Run Process Level EventStorming one event at a time. Use to explore a path from Big Picture, identify commands, actors, policies, external systems and read models, or practice distinguishing intentions from outcomes."
 ---
 
 # Process Level
 
-Przeczytaj [zasady rozmowy i wspólny format modelu](references/workshop.md). Użyj dołączonego `scripts/workshop.py` do walidacji i odświeżenia tablicy zgodnie z tym opisem. Wybierz etap `process-level`. Pracuj nad jednym zdarzeniem naraz. Nie ujawniaj z góry rozwiązania kolejnych kartek.
+Read the [shared workshop guide](references/workshop.md). Use stage `process-level` and the bundled `scripts/workshop.py` to validate and refresh the board. Work on one event at a time in English by default. Leave later cards for subsequent turns.
 
-## Punkt wejścia
+## Choose a starting event
 
-- Użyj wskazanego zdarzenia, fragmentu, toru lub zapisu wznowienia. Jeśli masz jeden oczywisty główny przebieg, zacznij od pierwszego nieopracowanego zdarzenia. Wybór między rozłącznymi ścieżkami zostaw użytkownikowi. Gdy zaczynasz bez tablicy, poproś o przykład jednego faktu lub przyjmij dostarczoną opowieść.
-- Pokaż ID i treść bieżącego zdarzenia. Przeczytaj dotyczące go notatki i odnośniki. Zastosuj znane odpowiedzi. Jeśli użytkownik chce ćwiczyć, daj mu pierwszeństwo propozycji komendy i roli. Nie podsuwaj kilku rozwiązań do wyboru bez potrzeby.
+Use the requested event, slice, lane, or saved position. If the main path is obvious, start with the first unexplored event. Let the participant choose between unrelated paths. Without a board, use the supplied story or ask for one business fact.
 
-## Pętla jednej karteczki
+Show the current event ID and wording. Read its notes and links before asking anything. In practice mode, let the participant propose the command and role first. Avoid giving away the solution.
 
-Traktuj poniższe punkty jako wskazówki do wyboru **jednego** kolejnego pytania. Nie wysyłaj ich rozmówcy jako listy.
+## Explore one card
 
-1. Zacznij wstecz od tego, co bezpośrednio doprowadziło do faktu. Ustal, czy ktoś wyraził zamiar, zadziałała reguła, nadszedł termin, czy informacja pochodzi z zewnątrz.
-2. Nazwij intencję w trybie rozkazującym (`command`, „Przyjmij zgłoszenie”), a zaistniały skutek w czasie przeszłym (`event`, „Przyjęto zgłoszenie”). Przypisz `actor` do roli podejmującej decyzję. Oddziel uprawnienie do działania od osoby wykonującej czynność. Dopuszczaj odmowę, alternatywny rezultat i brak zmiany.
-3. Dla automatycznej reakcji zbadaj `policy` w formie „Gdy X, jeśli Y, zleć Z”. Rozdziel wyzwalacz, warunek i intencję. Dla upływu czasu ustal konkretny termin, o ile zmienia wynik. Nie dopisuj ludzi do automatycznych reakcji.
-4. Przy `external` oddziel fakt po stronie innego systemu, sposób powiadomienia i ewentualną decyzję lokalną. Ustal, co po odbiorze staje się prawdą dla biznesu. Nie dorabiaj lokalnej komendy dla pasywnej obserwacji ani roli ludzkiej dla systemu zewnętrznego.
-5. Przy decyzji zapytaj, co decydent musi wiedzieć w tamtym momencie. Zapisz potrzebną informację jako `read-model` tylko wtedy, gdy pomaga podjąć konkretną decyzję. Nie projektuj ekranu ani zapytania.
-6. Połącz ustalone elementy opisanymi relacjami, np. aktor → zleca → komenda, komenda → skutkuje → zdarzenie, zdarzenie → uruchamia → polityka, polityka → zleca → komenda. Zachowaj ID zdarzenia z Big Picture. Nadaj ten sam krok jego bezpośrednim elementom, jeśli jest znany. Oznacz braki i wolno stojące propozycje.
+Use these prompts to choose **one** next question. Skip what the participant has already explained.
 
-## Kontrola przed przejściem dalej
+1. Work backward to the immediate trigger. Did a person express an intention, a rule fire, a deadline pass, or an external fact arrive?
+2. Phrase a `command` as an imperative (“Record renewal instruction”) and an `event` as a past fact (“Renewal instruction recorded”). Identify the `actor` who makes the decision. Distinguish authority from execution. Allow for refusal, a different outcome, or no change.
+3. Express an automatic `policy` as “When X happens, if Y holds, request Z.” Separate trigger, condition, and action. Check the precise cutoff if timing changes the outcome. A time trigger can operate without a human actor.
+4. For an `external` system, separate what happened there, how the news arrived, and any local decision. Ask what becomes true for the business on receipt. Avoid inventing local commands for passive observations or human roles for external systems.
+5. Ask what information the decision maker needed at that moment. Add a `read-model` only if it informs a specific decision. For example, the holder might need the current maturity instruction and the deadline for changing it. Keep screen layouts and database queries out of the model.
+6. Preserve event IDs from Big Picture. Label links explicitly, such as actor → requests → command, command → results in → event, event → triggers → policy, and policy → requests → command. Place related elements at the same step only when they belong to the same moment. Mark gaps and tentative links.
 
-Przeczytaj krótko fragment w języku biznesowym. Jeśli jest spójny lub niewiadomą świadomie odłożono, przejdź do następnej karty w uzgodnionym zakresie. Nie wymuszaj wszystkich typów dla każdego zdarzenia. Gdy odkryjesz pominięty fakt, dodaj go do wspólnej osi i zaznacz zmianę. Zapisuj w `focus` nazwę przebiegu, ID i brakujące ustalenie. Na końcu pokaż ścieżkę i nierozwiązane Hot Spoty. Pozostaw agregaty i granice spójności na osobną decyzję użytkownika.
+## Move on deliberately
+
+Read back the fragment in business language. Once it makes sense or the participant parks the remaining question, continue to the next event in scope. Use only relevant card types. Add newly discovered events to the shared timeline and point out the change. Save the path, current ID, and unresolved point in `focus`. Close with the path and its remaining Hot Spots. Leave aggregate and consistency boundaries for a separate design discussion.

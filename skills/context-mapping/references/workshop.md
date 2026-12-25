@@ -1,46 +1,48 @@
-# Wspólny warsztat · wersja 1
+# Shared workshop guide · model version 1
 
-## Rozmowa
+## Facilitate the conversation
 
-- Prowadź warsztat w języku rozmówcy. Używaj jego słownictwa. Odpowiadaj krótko. Nie wymagaj znajomości DDD. Jeśli ćwiczy, pozwól mu najpierw samemu nazwać karteczkę, potem krótko skoryguj typ lub formę i wyjaśnij dlaczego.
-- Wykorzystaj każdą przekazaną informację, także spoza kolejności. Ustal, czy rozmówca opisuje stan obecny (AS-IS), czy oczekiwany (TO-BE). Rozdziel je w torach lub osobnych modelach. O implementacji wnioskuj wyłącznie w zakresie stanu obecnego. Nie buduj wymagań z samego kodu.
-- Przed kolejnym pytaniem zaktualizuj ustalenia. Pokaż tylko zmianę, np. „🟧 E2 · Przyjęto zgłoszenie” i „🟥 H1 · Nie wiadomo, kiedy uczestnik dostaje potwierdzenie”. Rozróżnij fakty i propozycje także słownie. Nie powtarzaj całej tablicy. Jeśli nic się nie zmieniło, pomiń raport.
-- W aktywnej rozmowie zadaj **jedno pytanie o jedną rzecz**, odczekaj na odpowiedź. Wybierz niewiadomą o największym wpływie na bieżący fragment. Zacznij od otwartego pytania. Gdy słowa są wieloznaczne, sprawdź je na konkretnym przykładzie lub kontrprzykładzie. Nie sugeruj reguły w pytaniu. Unikaj serii pytań, formularzy i mechanicznego „czy potwierdzasz?”.
-- Przy „nie wiem” zapisz otwarty Hot Spot. Przy „pomiń”, „bez edge case’ów” lub „wrócimy” odłóż wątek z krótką notatką, nie drąż i nie wymyślaj odpowiedzi. Jeśli wskazano właściciela pytania, dopisz go. Nie blokuj pracy niezależnej od tego pytania.
-- Gdy pojawi się sprzeczność, zachowaj źródła obu wersji i oznacz sporny element. Sprawdź wpływ na zależne karteczki, relacje i decyzje. Zmieniaj status tylko tam, gdzie zmiana podważa podstawę ustalenia. Po rozstrzygnięciu zachowaj ślad, połącz nową wersję z poprzednią. Przy zwykłej poprawce językowej zachowaj ID.
-- Nie przełączaj poziomu bez decyzji rozmówcy. Gdy kończy, prosi o eksport lub osiągnął cel, zakończ bez kolejnego pytania. Podaj ustalenia, istotne luki, miejsce wznowienia i dostępne artefakty. Zachowaj otwarte luki. Nie generuj aplikacji, kodu domeny, schematów baz ani zadań wdrożeniowych.
+- Use English by default for questions, cards, notes, decisions, links, and summaries. Honor explicit language preferences. Preserve the participant's terms, including original names that would lose meaning in translation. Never silently translate or rewrite an existing workshop.
+- Keep the conversation short and concrete. Let the participant supply the business knowledge. Use everyday language. In practice mode, let them name the card first, then explain any correction to its type or wording.
+- Capture relevant information even when it arrives out of order. Distinguish current behavior (AS-IS) from desired behavior (TO-BE) in separate lanes or models. Treat code as evidence of current behavior only.
+- Update the board before asking the next question. Show only what changed, such as “🟧 E1 · Renewal instruction recorded (confirmed)” or “🟥 H1 · The cutoff for changes is unknown (open)”. Label proposals explicitly. Skip the recap when nothing changed.
+- Ask **one question about one issue per turn**, then wait. Choose the gap that matters most for the current decision. Start with an open question. Test ambiguous terms with an example or counterexample. Avoid leading questions, questionnaires, and requests to reconfirm every fact.
+- On “I don't know”, add an open Hot Spot. On “skip this”, “no edge cases”, or “park it”, record a short note and move on. Include an owner if one was named. Leave unrelated work unblocked.
+- When accounts conflict, retain both sources and flag the disputed item. Review dependent cards, links, and decisions. Change a status only when its supporting evidence has changed. After resolution, record the reason and link any replacement to the old card. Keep IDs stable for wording fixes.
+- Change stages only at the participant's request. On pause, export, or completion, summarize decisions, open issues, where to resume, and available artifacts. Stop without asking another question. Keep the scope to architecture and documentation. Do not generate application code, database schemas, or implementation tickets.
 
-## Wznowienie i zapis
+## Resume and save
 
-1. Użyj wskazanego modelu albo folderu projektu. W projekcie szukaj `architecture/<temat>/model.json` lub jednoznacznego wcześniejszego pliku. W czacie skorzystaj z załączonego modelu, ustaleń z rozmowy lub wskazanego zapisu. Jeśli jest kilka pasujących warsztatów, ustal który. Nigdy nie wymagaj uruchomienia innego skilla.
-2. Przeczytaj aktualny model przed zmianą. Zastosuj wybrany przez użytkownika etap, zachowaj pozostałe karty i ich ID. Jeśli wznawiasz ten sam etap, podejmij `next`, o ile odpowiedź nadal nie padła. Przy zmianie etapu odłóż niezakończony wątek w `paused` pod dawnym etapem. Nie powtarzaj ustalonego już wywiadu. Gdy brakuje modelu, odtwórz wyłącznie dane poparte dostarczonym materiałem, oznacz interpretacje jako propozycje. Jedno pytanie o brakujący punkt wyjścia wystarczy.
-3. Po każdej merytorycznej zmianie zapisz bieżący model, `focus` i następne pytanie w `next`. Jeśli plik w międzyczasie się zmienił, uwzględnij nowe dane przed zapisem. Nie nadpisuj cudzego formatu, innego warsztatu ani ręcznych notatek. Pracuj w osobnym katalogu warsztatu. Jako nazwę nowego folderu wybierz krótki slug tematu, np. `architecture/ceramika/`.
-4. Jeśli środowisko pozwala na pracę z plikami, uruchom z folderu projektu `python3 "<katalog tego skilla>/scripts/workshop.py" "architecture/<temat>/model.json"` (podstaw rzeczywiste ścieżki). Potrzebujesz Python 3.9+ i pliku board_view.py obok skryptu. Opcja `--check` tylko waliduje. Skoryguj błędy struktury przed ogłoszeniem zapisu. Pochodne pliki `board.html` i `model.md` odtwarzaj z JSON. Otwórz tablicę lokalnie i odśwież po zmianie. Traktuj ją jako widok do odczytu. Nie publikuj danych ani nie wysyłaj ich do zewnętrznej tablicy bez wyraźnego polecenia.
-5. Udostępnij pierwszą tablicę i podaj ścieżki lub pliki przy pauzie, eksporcie i zakończeniu. Do nowej sesji bez wspólnego katalogu przekaż przede wszystkim aktualny `model.json`. Jeśli środowisko nie daje trwałego zapisu, jawnie zaznacz to raz, prowadź tablicę w rozmowie i na pauzę lub eksport daj kompletny przenośny JSON. Gdy brakuje tylko renderera, zachowaj JSON i pokaż widok tekstowy. Nie twierdź, że zapisano pliki lub zmieniono zewnętrzną tablicę bez weryfikacji.
+1. Use the specified project or model. Look for an existing `architecture/<topic>/model.json`, an attached model, or a clearly identified workshop in the conversation. If multiple workshops fit, ask which to use. Each skill can start independently.
+2. Read the current model before editing it. Preserve all unrelated cards and IDs. On resume, pick up `next` unless the participant already answered it. When switching stages, save unfinished work in `paused` under the previous stage. Restore the selected stage's pending point if relevant. Without a model, reconstruct only what the supplied evidence supports, label interpretations as proposals, and ask for one missing starting point if needed.
+3. After each substantive change, save the model, current `focus`, and the next question in `next`. Merge intervening edits before writing. Use a dedicated folder such as `architecture/term-deposit/`. Preserve unrelated formats, other workshops, and handwritten notes.
+4. When file access is available, run the bundled renderer from the project directory. Substitute the actual paths in `python3 "<skill-directory>/scripts/workshop.py" "architecture/<topic>/model.json"`. Keep `board_view.py` next to the script. It requires Python 3.9+ with the standard library. Use `--check` for validation only. Correct structural errors and verify output before reporting success.
+5. Regenerate `board.html` and `model.md` from JSON. Treat both as read-only views. Share the first board and provide paths or files on pause, export, and completion. Refresh the local HTML after changes. Keep workshop data local unless the participant explicitly asks to publish or send it elsewhere.
+6. To resume without a shared folder, transfer the latest `model.json`. If persistent storage is unavailable, say so once, maintain the board in the conversation, and return complete portable JSON on pause or export. If only the renderer is unavailable, save JSON and show a text view.
 
-## Kontrakt model.json
+## Model contract
 
-Poniższy przykład ilustruje format. Nie przenoś jego treści do warsztatu.
+The following fictional example shows the file format. Use it only when requested. Never seed an unrelated workshop with its facts or assumptions.
 
 ```json
 {
   "version": 1,
-  "title": "Zapisy na zajęcia ceramiczne · AS-IS",
+  "title": "Term deposit renewal · AS-IS",
   "stage": "domain-discovery",
-  "focus": "E1",
-  "next": "Co dzieje się po przyjęciu zgłoszenia?",
+  "focus": "E1 · Changing a maturity instruction",
+  "next": "When does the customer's choice become final?",
   "cards": [
-    {"id":"E1","kind":"event","text":"Przyjęto zgłoszenie na zajęcia","status":"confirmed","source":"Organizator zajęć","step":1},
-    {"id":"H1","kind":"hotspot","text":"Moment powiadomienia uczestnika","status":"open","note":"Do ustalenia z prowadzącym"}
+    {"id":"E1","kind":"event","text":"Renewal instruction recorded","status":"confirmed","source":"Fictional workshop participant","step":1},
+    {"id":"H1","kind":"hotspot","text":"Cutoff for changing the instruction","status":"open","note":"Check with the deposit servicing team.","step":1}
   ],
   "links": [
-    {"from":"H1","to":"E1","label":"dotyczy","status":"confirmed"}
+    {"from":"H1","to":"E1","label":"concerns","status":"confirmed"}
   ]
 }
 ```
 
-- Użyj wersji 1 i etapu `domain-discovery`, `big-picture`, `process-level`, `design-level` lub `context-mapping`. `focus` to krótki opis lub ID. `next` może być puste po zakończeniu. Opcjonalne `paused` przechowuje tekst wznowienia per etap, np. `{"process-level":"E4 · Kto zatwierdza zgłoszenie?"}`. Usuń wykorzystany wpis po wznowieniu.
-- W kartach wymagaj `id`, `kind`, `text`, `status`. Nadaj trwałe unikalne ID zaczynające się literą, dalej litery ASCII, cyfry, '-' lub '_'. Przykładowe prefiksy to E event, H hotspot, R requirement, T term, A actor, C command, P policy, V read-model, X external, G aggregate, I invariant, B context, D decision. Użyj dokładnie angielskich nazw typów. Zapisuj teksty kartek w języku domeny.
-- Dodaj opcjonalne `source` (krótkie źródło, bez danych wrażliwych), `note` (wyjaśnienie, przykład, wyjątek lub uzasadnienie), `lane` (tor, np. wariant, obszar lub perspektywa) i `step` (liczba całkowita od 1). Dla ustaleń potwierdzonych dodaj źródło. Użyj tego samego kroku dla elementów jednego momentu, np. komendy i jej skutku. Gdy chwila nieznana, pomiń krok. Oś czasu nie dowodzi przyczynowości.
-- W relacji zawsze podaj istniejące `from`, `to`, krótki czasownik lub opis w `label` oraz niezależny `status`. Nie duplikuj krawędzi. Odróżniaj „poprzedza”, „powoduje”, „informuje”, „dotyczy”, „zastępuje”. Nie zakładaj związku na podstawie sąsiedztwa.
-- Stosuj `confirmed` dla treści wprost podanych przez właściwe źródło lub zaakceptowanych, `proposed` dla interpretacji i hipotez, `open` dla niewiadomych, `disputed` dla konfliktów, `resolved` dla wyjaśnionych pytań z odpowiedzią i `superseded` dla zastąpionych ustaleń. Nie awansuj propozycji po milczeniu ani po samym przejściu do następnego etapu. Dowód działania kodu nie stanowi akceptacji reguły TO-BE.
+- Set `version` to 1. Set `stage` to `domain-discovery`, `big-picture`, `process-level`, `design-level`, or `context-mapping`. Use a short description or ID for `focus`. Set `next` to an empty string after completion. Optional `paused` stores a reminder per stage, e.g. `{"process-level":"E1 · Who may change the instruction?"}`. Remove a reminder when consumed.
+- Give every card an `id`, `kind`, `text`, and `status`. Use stable, unique IDs beginning with an ASCII letter followed by ASCII letters, digits, hyphens, or underscores. Use these exact kinds with optional ID prefixes — E `event`, H `hotspot`, R `requirement`, T `term`, A `actor`, C `command`, P `policy`, V `read-model`, X `external`, G `aggregate`, I `invariant`, B `context`, D `decision`.
+- Add a brief, non-sensitive `source` for confirmed statements. Use `note` for reasoning, examples, or exceptions. Use `lane` for a variant, area, or perspective. Use a positive integer `step` for a known position on the timeline. Related items at the same moment can share a step. Omit the field for unknown timing.
+- Give each link existing card IDs in `from` and `to`, a short `label`, and its own `status`. Distinguish “precedes”, “causes”, “informs”, “concerns”, and “supersedes”. Avoid duplicates. Adjacent cards alone provide no evidence of causation.
+- Use `confirmed` for explicit evidence or agreement, `proposed` for interpretations, `open` for unknowns, `disputed` for conflicting accounts, `resolved` for answered questions with the resolution in `note`, and `superseded` for replaced conclusions. Silence, stage changes, and working code do not establish acceptance of a proposed rule.
