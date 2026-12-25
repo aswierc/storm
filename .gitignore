@@ -1,0 +1,13 @@
+# Local workshops
+architecture/
+board.html
+model.json
+model.md
+
+# Local development
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+.env
+.env.*
