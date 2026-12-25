@@ -1,29 +1,42 @@
 ---
 name: process-level
-description: "Run Process Level EventStorming one event at a time. Use to explore a path from Big Picture, identify commands, actors, policies, external systems and read models, or practice distinguishing intentions from outcomes."
+description: "Use for Process Level EventStorming to trace one event to its command, actor or policy."
+metadata:
+  author: aswierc
+  tags: "eventstorming, commands, policies"
 ---
 
 # Process Level
 
-Read the [shared workshop guide](references/workshop.md). Use stage `process-level` and the bundled `scripts/workshop.py` to validate and refresh the board. Work on one event at a time in English by default. Leave later cards for subsequent turns.
+## Purpose
 
-## Choose a starting event
+Trace a single outcome back to the intent, decision maker and information they relied on.
 
-Use the requested event, slice, lane, or saved position. If the main path is obvious, start with the first unexplored event. Let the participant choose between unrelated paths. Without a board, use the supplied story or ask for one business fact.
+## Prerequisites
 
-Show the current event ID and wording. Read its notes and links before asking anything. In practice mode, let the participant propose the command and role first. Avoid giving away the solution.
+Follow the [workshop guide](references/workshop.md). Use stage `process-level`. Choose one event or a slice of the timeline.
 
-## Explore one card
+## Instructions
 
-Use these prompts to choose **one** next question. Skip what the participant has already explained.
+1. Show the selected event by ID and wording. Otherwise take the first unexplored event in scope or ask for one. Preserve existing links.
+2. Ask one question at a time and wait. Start with the immediate trigger. In practice mode, let the participant name the command and role first.
+3. Link only supported steps. An `actor` requests a `command` (imperative). It may yield an `event` (past tense), be refused or change nothing. Separate authority from execution.
+4. For automation, link the triggering event to a `policy` and the policy to its command. Establish the condition and any deadline. Add a `read-model` only for information used in that decision.
+5. For an `external` source, separate the outside fact, delivery and local effect. Ask what becomes true on receipt.
+6. Replay the fragment. Save path, ID and open issue in `focus`. Move on only once understood or parked.
 
-1. Work backward to the immediate trigger. Did a person express an intention, a rule fire, a deadline pass, or an external fact arrive?
-2. Phrase a `command` as an imperative (“Record renewal instruction”) and an `event` as a past fact (“Renewal instruction recorded”). Identify the `actor` who makes the decision. Distinguish authority from execution. Allow for refusal, a different outcome, or no change.
-3. Express an automatic `policy` as “When X happens, if Y holds, request Z.” Separate trigger, condition, and action. Check the precise cutoff if timing changes the outcome. A time trigger can operate without a human actor.
-4. For an `external` system, separate what happened there, how the news arrived, and any local decision. Ask what becomes true for the business on receipt. Avoid inventing local commands for passive observations or human roles for external systems.
-5. Ask what information the decision maker needed at that moment. Add a `read-model` only if it informs a specific decision. For example, the holder might need the current maturity instruction and the deadline for changing it. Keep screen layouts and database queries out of the model.
-6. Preserve event IDs from Big Picture. Label links explicitly, such as actor → requests → command, command → results in → event, event → triggers → policy, and policy → requests → command. Place related elements at the same step only when they belong to the same moment. Mark gaps and tentative links.
+## Examples
 
-## Move on deliberately
+Holder → Change payout account → Payout account changed. Policy — when the account changes, if a payout is pending, request a review.
 
-Read back the fragment in business language. Once it makes sense or the participant parks the remaining question, continue to the next event in scope. Use only relevant card types. Add newly discovered events to the shared timeline and point out the change. Save the path, current ID, and unresolved point in `focus`. Close with the path and its remaining Hot Spots. Leave aggregate and consistency boundaries for a separate design discussion.
+## Limitations
+
+Never invent a human for a timer or a command for a passive observation. Defer aggregate design.
+
+## Available Scripts
+
+Use `scripts/workshop.py` to validate the model and render the decision flow.
+
+## Troubleshooting
+
+“Rate published” describes an outside fact. Ask what, if anything, the recipient must do next.

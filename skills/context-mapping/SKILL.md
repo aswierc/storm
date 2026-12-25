@@ -1,23 +1,41 @@
 ---
 name: context-mapping
-description: "Run a DDD Context Mapping workshop. Use to explore Bounded Contexts, conflicting meanings, decision ownership, upstream and downstream relationships, and the business meaning of integration contracts. Start from any stage or a standalone case."
+description: "Use for DDD Context Mapping. Find Bounded Contexts, conflicting terms, decision owners and upstream dependencies."
+metadata:
+  author: aswierc
+  tags: "ddd, bounded-contexts, context-mapping"
 ---
 
 # Context Mapping
 
-Read the [shared workshop guide](references/workshop.md). Use stage `context-mapping` and the bundled `scripts/workshop.py` to validate and refresh the board. Start with one boundary, change of vocabulary, or pair of areas. Ask one question at a time in English by default. No previous design workshop is required.
+## Purpose
 
-## Explore meaning and authority
+Map where business meanings change and who must adapt.
 
-1. Look for pivotal events, different definitions, separate lifecycles, and conflicting rules. Find where decision authority changes. Ask about the most important ambiguity, e.g. “Who decides when a deposit can be described as renewed?”
-2. Test the proposed boundary against one case. Check whether a shared word has the same meaning on both sides, which changes are independent, and who sets the rules. Where meanings differ, create separate `term` cards with local definitions and link each to its context.
-3. For each `context`, capture responsibilities, vocabulary, who makes decisions, and known limits of authority in `note`. Support the proposal with process evidence. Avoid inferring a context from a team, directory, deployment, application, subdomain, or aggregate alone. Keep an outside system as `external` while its model remains unknown.
+## Prerequisites
 
-## Explore a relationship
+Follow the [workshop guide](references/workshop.md). Use stage `context-mapping`. Find two areas that share a word or exchange a fact.
 
-- Pick one exchange. Ask who can change the meaning of the contract, then establish who must adapt. Skip known answers. Separate influence on the model from the direction of a call or message.
-- For example, Customer Notifications may ask Deposit Servicing whether a new term has opened. If Deposit Servicing defines that fact and Customer Notifications must adapt, the model dependency runs from Deposit Servicing to Customer Notifications. Verify both conditions before drawing the arrow.
-- Link upstream to downstream and name the subject and influence in `label`. Describe a mutual relationship explicitly. Where direction is uncertain, connect a Hot Spot to both sides and leave it open.
-- Establish who translates terms, negotiates changes, and bears the consequences of mismatches. Use patterns such as Anti-Corruption Layer, Conformist, Customer/Supplier, Partnership, or Published Language only with supporting evidence. An API alone proves none of them. Separate current collaboration from any proposed change.
-- Record the agreed semantics in a `decision` linked to both sides. Include the fact exchanged, when it takes effect, who owns it, and any known consequences of missing confirmation. When a rule crosses a boundary, check who can guarantee it and when. Keep unresolved requirements as Hot Spots.
-- Read one relationship back from both perspectives. Show the map, distinguishing established dependencies from proposed boundaries. Keep deployment decisions outside this workshop.
+## Instructions
+
+1. Pick one handoff or disputed term. Ask one question at a time. Test meanings, rules and lifecycles on both sides with the same case.
+2. Propose each `context` from evidence. Note responsibilities and limits of authority. Link separate `term` cards for different local meanings. Keep unknown outside models `external`.
+3. For one exchange, find who defines its meaning, who must adapt and who translates. Link upstream → downstream with the subject and influence. Describe mutual influence explicitly. If unclear, link a Hot Spot to both sides.
+4. Link a `decision` to both contexts. Capture the fact, owner, effective time, guarantees and impact of missing confirmation. Name collaboration patterns only with evidence.
+5. Replay the relationship from each side. Distinguish current dependencies from proposed boundaries.
+
+## Examples
+
+Notifications asks Deposit Servicing whether a new term opened. If Servicing defines “opened” and Notifications must adapt, draw Servicing → Notifications, even though the query travels the other way.
+
+## Limitations
+
+Call direction cannot prove model ownership. A team, API or deployment alone cannot establish a context.
+
+## Available Scripts
+
+Use `scripts/workshop.py` to validate the model and render the context map.
+
+## Troubleshooting
+
+If both teams claim ownership, ask whose definition prevailed the last time they disagreed. Keep the direction open until then.

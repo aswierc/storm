@@ -1,28 +1,41 @@
 ---
 name: design-level
-description: "Facilitate Software Design EventStorming for a process or rule. Use to discover invariants, test consistency and aggregate boundaries, and reason about refusal, concurrent decisions, or temporary states. Produce an architecture model and rationale."
+description: "Use for Design Level EventStorming. Test business invariants, races and consistency to find aggregate boundaries."
+metadata:
+  author: aswierc
+  tags: "eventstorming, ddd, invariants, aggregates"
 ---
 
 # Design Level
 
-Read the [shared workshop guide](references/workshop.md). Use stage `design-level` and the bundled `scripts/workshop.py` to validate and refresh the board. Explore one business decision at a time in English by default. Keep technology, storage, and deployment choices out of the workshop.
+## Purpose
 
-## Start with a decision
+Find the smallest boundary that can enforce one business rule.
 
-1. Select the requested command, its trigger, and a possible outcome. Preserve links to the process. Given a rule alone, identify the action that could violate it. Ask for a concrete case if the scope is unclear.
-2. Discover when the decision must be refused. Test “always”, “never”, “only one”, and “must” with concrete examples. Establish what the constraint applies to and when it must hold. Distinguish business requirements from current practice and response-time targets. Ask one question per turn.
-3. Express a candidate `invariant` in business language. State its scope and evaluation point. In `note`, record the starting state, action, permitted result, and forbidden result. Identify who has authoritative evidence.
+## Prerequisites
 
-## Test the boundary
+Follow the [workshop guide](references/workshop.md). Use stage `design-level` for one decision or rule.
 
-- If simultaneous requests could violate the rule, try a concrete collision. For a term deposit, ask “What should happen if the holder changes the instruction just as maturity processing begins?” If the participant only wants the main path, park this test and mark the unverified part as a hypothesis.
-- Distinguish the safety rule from the decision that resolves the race. A rule forbidding both renewal and payout of the same principal for one term leaves the cutoff and precedence open. Keep those questions separate.
-- Explore temporary states when they affect the model. If delay is acceptable, establish the deadline, owner, completion signal, and failure response one at a time. Capture reactions as a `policy` and identify which local rule must hold throughout. The word “must” alone does not establish atomicity.
-- Seek the smallest boundary containing the behavior and knowledge needed to enforce the rule. Test identity, lifecycle, and independent changes. A noun, table, process, external system, or Bounded Context alone is insufficient evidence for an aggregate.
-- When authority is split, check who guarantees the condition and how long a confirmation remains valid. Flag unresolved risk as a `hotspot`. A prior read or event alone cannot establish global consistency.
+## Instructions
 
-## Record the reasoning
+1. Pick a command and outcome, or an action that could break the rule. Ask one question per turn. Start with a concrete refusal.
+2. Write an `invariant` with scope, enforcement point and source of truth. In `note`, record starting state, action and one allowed and one forbidden outcome.
+3. Try simultaneous requests if in scope. Separate the safety rule from who wins. Mark untested claims as proposals.
+4. If delay is acceptable, identify the deadline, owner, completion signal and failure response. Capture the `policy` and what must hold throughout. Across boundaries, ask who guarantees the condition and for how long.
+5. Propose an `aggregate` around the necessary behavior and state. Test identity, lifecycle and independent changes. Link command → aggregate → outcome and aggregate → invariant. Record alternatives and consequences in a `decision`.
 
-Keep an `aggregate` proposed until its boundary is agreed. Capture identity, responsibility, minimum state, and allowed transitions in `note`. Link the command to the aggregate and the aggregate to the invariant and outcome. Confirming a rule leaves the design open for review.
+## Examples
 
-Record significant choices, rejected alternatives, and consequences in a `decision` with a status and source. Give one allowed and one forbidden example for an accepted rule. Label invented examples for validation. Avoid inventing a refusal event when nothing changes. Preserve open boundary questions for the next discussion.
+One term cannot both renew and pay out the same principal. Ask “What happens if the holder requests payout as renewal starts?” The cutoff remains open.
+
+## Limitations
+
+Rule acceptance leaves the aggregate open for review. A prior read cannot guarantee consistency. Avoid inventing refusal events or generating implementation code.
+
+## Available Scripts
+
+Use `scripts/workshop.py` to validate the model and render the invariant and aggregate links.
+
+## Troubleshooting
+
+If two owners must agree, test what each can prevent while the other is unavailable. Leave any unproven guarantee open.
