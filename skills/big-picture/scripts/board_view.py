@@ -1,5 +1,6 @@
-"""Offline, read-only HTML view for a domain discovery board."""
+"""Offline, read-only HTML view for a workshop board."""
 
+import re
 from base64 import b64encode
 from collections import defaultdict
 from hashlib import sha256
@@ -25,21 +26,48 @@ STATUS = {
     "confirmed": "Confirmed", "proposed": "Proposed", "open": "Open",
     "disputed": "Disputed", "resolved": "Resolved", "superseded": "Superseded",
 }
+_CARD_GUIDE = {
+    "event": ("E", "What happened"),
+    "hotspot": ("H", "A question or conflict to resolve"),
+    "requirement": ("R", "A business need or rule"),
+    "term": ("T", "A word with a local meaning"),
+    "actor": ("A", "Who makes a decision"),
+    "command": ("C", "An action someone requests"),
+    "policy": ("P", "A rule that triggers an action"),
+    "read-model": ("V", "Information used to decide"),
+    "external": ("X", "A system outside the model"),
+    "aggregate": ("G", "A boundary that enforces rules"),
+    "invariant": ("I", "A condition that must hold"),
+    "context": ("B", "Where a model and its terms apply"),
+    "decision": ("D", "A choice and its rationale"),
+}
+_STATUS_GUIDE = {
+    "confirmed": "Supported by evidence",
+    "proposed": "Awaiting agreement",
+    "open": "Still unanswered",
+    "disputed": "Accounts conflict",
+    "resolved": "An answer was recorded",
+    "superseded": "Replaced by a later conclusion",
+}
 
 _STYLE = """
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;color:#202e37;background:#f6f7f6;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
 header,nav,main{padding-inline:clamp(16px,3vw,54px)}
-header{background:white;padding-block:28px 20px}
+header{background:white;padding-block:28px 20px;position:relative}
 h1,h2,h3,h4,p{margin:0}
 h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.03em;line-height:1.2}
 header>p,h3,.type{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:700}
-header>p{color:#176856;margin-bottom:5px}
+header>p{color:#176856;margin-bottom:8px;padding-right:98px}
 .intro,nav,.type{display:flex;align-items:center;gap:10px}
 .intro{align-items:flex-start;gap:24px;flex-wrap:wrap}
 .intro p{margin-top:14px;max-width:65ch;white-space:pre-wrap}
 .intro b{display:block;color:#54616b;font-size:13px}
+.intro a,.legend code{color:inherit;border:1px solid #20304024;border-radius:5px;
+  padding:2px 6px;font:600 13px ui-monospace,monospace}
+.intro a{display:inline-block;text-underline-offset:2px}
+.intro a:hover,.intro a:focus-visible,.legend summary:focus-visible{outline:2px solid #176856;outline-offset:2px}
 nav{flex-wrap:wrap;background:white;padding-block:10px 14px;border-bottom:1px solid #d5dad9}
 input,select,button{padding:9px 12px;border:1px solid #bdc9ca;border-radius:7px;background:white;
   font:inherit;font-size:14px;color:inherit;min-width:0;max-width:100%}
@@ -70,10 +98,23 @@ h4{font-size:18px;line-height:1.3;margin:10px 0 12px;white-space:pre-wrap}
 details,.links{margin-top:10px;border-top:1px solid #202e3730;padding-top:8px}
 summary{cursor:pointer}
 details p{white-space:pre-wrap;margin-top:6px}
+.legend{border:0;margin:0;padding:0}
+.legend summary{position:absolute;right:clamp(16px,3vw,54px);top:19px;color:#176856;
+  border:1px solid #bdc9ca;border-radius:7px;padding:6px 12px;font-weight:600}
+.legend summary:hover,.legend[open] summary{background:#edf6f2}
+.legend h2{margin:18px 0 10px;font-size:14px}
+.legend ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
+  gap:12px 18px;list-style:none;padding:0;margin:0}
+.legend li{display:flex;align-items:flex-start;gap:9px}
+.legend code{min-width:36px;text-align:center;padding:5px 3px}
+.legend small{display:block;color:#54616b;font:inherit}
+.legend .states li{display:block}
+.legend .states small{margin-left:14px}
 .links a{display:block;color:inherit;text-underline-offset:3px;margin-bottom:3px}
 .links a+a{margin-top:8px}
 @media(max-width:680px){
   header{padding-block:20px 10px}.intro{gap:0;display:block}
+  .legend summary{top:10px}
   nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   input{width:100%;grid-column:1/-1}select{font-size:13px;padding:8px 4px}
   main{display:grid;grid-template-columns:100%;gap:30px}
@@ -130,12 +171,40 @@ function filter(){
 function clearFilters(){search.value=phase.value=state.value='';filter();}
 search.oninput=phase.onchange=state.onchange=filter;
 reset.onclick=clearFilters;
-board.addEventListener('click',e=>{
-  const link=e.target.closest('a');
-  if(link && document.getElementById(link.hash.slice(1)).hidden) clearFilters();
+document.addEventListener('click',e=>{
+  const link=e.target.closest('a[href^="#card-"]');
+  if(link && document.getElementById(link.hash.slice(1))?.hidden) clearFilters();
 });
 filter();
 """
+
+
+def _legend():
+    types = []
+    for kind, (prefix, hint) in _CARD_GUIDE.items():
+        label, color = KINDS[kind]
+        types.append(f'<li><code style="background:{color}">{prefix}1</code>'
+                     f'<div><strong>{label}</strong><small>{hint}</small></div></li>')
+    states = "".join(f'<li><span class="status {key}">{label}</span>'
+                     f'<small>{_STATUS_GUIDE[key]}</small></li>' for key, label in STATUS.items())
+    return ('<details class="legend"><summary>Legend</summary>'
+            f'<h2>Card types and example IDs</h2><ul>{"".join(types)}</ul>'
+            f'<h2>Statuses</h2><ul class="states">{states}</ul></details>')
+
+
+def _focus(text, anchors, cards):
+    """Link whole IDs in the original text, escaping all other content."""
+    by_id = {card["id"]: card for card in cards}
+    parts = []
+    for token in re.split(r"([\w-]+)", text):
+        if token not in by_id:
+            parts.append(escape(token))
+            continue
+        card = by_id[token]
+        label, color = KINDS[card["kind"]]
+        parts.append(f'<a href="#{anchors[token]}" style="background:{color}" '
+                     f'title="{label} · {escape(card["text"])}">{escape(token)}</a>')
+    return "".join(parts)
 
 
 def _card(card, anchors, links):
@@ -189,8 +258,11 @@ def render(model: dict) -> str:
     phases = "".join(f'<option value="{kinds}">{name}</option>' for name, kinds in STAGES.values())
     states = "".join(f'<option value="{key}">{name}</option>' for key, name in STATUS.items())
     title = escape(model["title"])
-    intro = "".join(f'<p><b>{label}</b>{escape(model[key])}</p>'
-                    for key, label in (("focus", "Focus"), ("next", "Next step")) if model.get(key))
+    intro = ""
+    if model.get("focus"):
+        intro = f'<p><b>Focus</b>{_focus(model["focus"], anchors, cards)}</p>'
+    if model.get("next"):
+        intro += f'<p><b>Next step</b>{escape(model["next"])}</p>'
     paused = "".join(f'<p><b>{STAGES[stage][0]}</b> · {escape(note)}</p>'
                      for stage, note in model.get("paused", {}).items())
     if paused:
@@ -203,7 +275,7 @@ def render(model: dict) -> str:
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{digest}';
  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>{title}</title><style>{_STYLE}</style></head>
-<body><header><p>{STAGES[model["stage"]][0]}</p><h1>{title}</h1><div class="intro">{intro}</div>{paused}</header>
+<body><header><p>{STAGES[model["stage"]][0]}</p><h1>{title}</h1><div class="intro">{intro}</div>{paused}{_legend()}</header>
 <nav aria-label="Board filters">
 <input type="search" placeholder="Search the board…" aria-label="Search the board">
 <select id="phase" aria-label="Stage view"><option value="">Entire board</option>{phases}</select>

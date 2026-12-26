@@ -11,7 +11,7 @@
 
 Use the supplied model or `architecture/<topic>/model.json`. If several fit, ask which. If none exists, start from the story. Read before editing and merge intervening changes. Only update the selected model and its generated views. Keep workshops local unless explicitly asked to share. Produce architecture documentation only.
 
-Save `focus` and the next unanswered question in `next` (empty when complete). Resume there. Switch stages only on request. Store unfinished work in `paused`, keyed by stage, e.g. `{"process-level":"E1 · Who decides?"}`. Remove a reminder when resumed.
+Include relevant IDs as separate words in `focus` (e.g. `Renewal · E1 · H1`) to link to cards. Save the pending question in `next` (empty when complete). Resume there. Switch stages only on request. Store unfinished work in `paused`, keyed by stage, e.g. `{"process-level":"E1 · Who decides?"}`. Remove a reminder when resumed.
 
 After changes run `python3 <skill-dir>/scripts/workshop.py <model.json>` (Python 3.9+, standard library). Add `--check` to validate only. Fix validation errors and retry. Verify `board.html` and `model.md`, then share the first board. Without Python, keep JSON and show a text board.
 
@@ -35,6 +35,6 @@ Format example only. Never import sample facts.
 
 - Stages — `domain-discovery`, `big-picture`, `process-level`, `design-level`, `context-mapping`.
 - Cards require `id` (stable, unique, `[A-Za-z][A-Za-z0-9_-]*`), `kind`, `text`, `status`. Optional fields are `source`, `note`, `lane` and `step` (positive integer for known order).
-- Kinds — `event`, `hotspot`, `requirement`, `term`, `actor`, `command`, `policy`, `read-model`, `external`, `aggregate`, `invariant`, `context`, `decision`.
+- Use these ID prefixes for new cards. Keep existing IDs. E `event`, H `hotspot`, R `requirement`, T `term`, A `actor`, C `command`, P `policy`, V `read-model`, X `external`, G `aggregate`, I `invariant`, B `context`, D `decision`.
 - Links require existing IDs, a precise label and independent status as shown. Avoid duplicates. Sequence alone never proves causation.
 - Use `confirmed` for evidence (cite a brief non-sensitive source on cards), `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers (explain in `note`), `superseded` for replacements (link both cards). Silence never confirms a proposal.
