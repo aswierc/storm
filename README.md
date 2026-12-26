@@ -16,7 +16,9 @@ Start at any stage. Reuse the same `model.json` when switching skills.
 - [`$design-level`](skills/design-level/SKILL.md) Test whether renewal and payout can both happen.
 - [`$context-mapping`](skills/context-mapping/SKILL.md) Who defines what “renewed” means?
 
-## Board legend
+## Board
+
+Swimlanes share a timeline. Cards without a step appear in **Backlog**. Try **Compact** and **Zoom → Fit** for an overview. Use **+** to expand a card.
 
 Click an ID in **Focus** to jump to its card. For example, **H1** is a Hot Spot, a question or conflict to resolve. Expand **Legend** for colors and statuses.
 

@@ -35,6 +35,7 @@ Format example only. Never import sample facts.
 
 - Stages — `domain-discovery`, `big-picture`, `process-level`, `design-level`, `context-mapping`.
 - Cards require `id` (stable, unique, `[A-Za-z][A-Za-z0-9_-]*`), `kind`, `text`, `status`. Optional fields are `source`, `note`, `lane` and `step` (positive integer for known order).
+- Reuse the same `lane` name across a scenario. Each swimlane shares the same step columns. Omit `step` when order is unknown. Those cards appear in the Backlog.
 - Use these ID prefixes for new cards. Keep existing IDs. E `event`, H `hotspot`, R `requirement`, T `term`, A `actor`, C `command`, P `policy`, V `read-model`, X `external`, G `aggregate`, I `invariant`, B `context`, D `decision`.
 - Links require existing IDs, a precise label and independent status as shown. Avoid duplicates. Sequence alone never proves causation.
 - Use `confirmed` for evidence (cite a brief non-sensitive source on cards), `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers (explain in `note`), `superseded` for replacements (link both cards). Silence never confirms a proposal.
