@@ -1,0 +1,73 @@
+# Workshop model
+
+Storm uses one `model.json` across all five stages. Save evidence, decisions, and open questions there. The renderer projects views from the file and produces the standalone `board.html`. The workshop CLI can validate, audit, compare, migrate and write `model.md` independently of the renderer.
+
+See the [fictional payment settlement model](../examples/payment-settlement.json) for a working example.
+
+## Version 2
+
+The top-level fields `version`, `title`, `stage`, `focus`, `next`, `cards` and `links` are required. Set `version` to `2`. `paused` holds optional resume notes keyed by stage. Use empty strings for an unset focus or next question. The optional arrays `scenarios`, `occurrences`, `connections` and `refinements` default to empty.
+
+Use stable identifiers matching `[A-Za-z][A-Za-z0-9_-]*`. Cards, scenarios, occurrences and refinements share the ID namespace. Add definitions based on evidence. Verify apparent synonyms in the same context and keep distinct meanings under distinct IDs, including when names match.
+
+| Element | Required fields | Optional fields |
+| --- | --- | --- |
+| Card | `id`, `kind`, `text`, `status` | `definition`, `originStage`, `source`, `note`, `contextId`, `bigPicture`, `step`, `lane` |
+| Scenario | `id`, `name`, `stage`, `status` | `description`, `preconditions`, `expectedOutcome`, `variant`, `relatedScenarioIds` |
+| Occurrence | `id`, `cardId`, `scenarioId` | `step`, `lane`, `example`, `note`, `status` |
+| Link | `from`, `to`, `label`, `status` | `relation` |
+| Connection | `from`, `to`, `label`, `status` | `relation` |
+| Refinement | `id`, `parentCardId`, `status` | `scenarioId`, `childCardIds`, `childOccurrenceIds`, `note`. Supply a scenario or at least one child. |
+
+- **Card** holds the shared meaning. Use `text` for the label and `definition` for the business meaning when more detail is useful. `originStage` records discovery and can remain unknown. `contextId` points to a different card of kind `context`. Use `bigPicture: true` to place a later discovery on the Big Picture or `bigPicture: false` to exclude it. Card `step` and `lane` provide placement on definition views.
+- **Scenario** describes a concrete business story. Record `preconditions` as an array of strings and `expectedOutcome` as text. Use `variant` with `main`, `alternative`, `exception`, `correction` or `continuation`. Use `relatedScenarioIds` to identify a related story. The scenario and links inside it record the evidence for the variant. A lane provides a band for visual grouping.
+- **Occurrence** refers to a card and a scenario. Add a new occurrence each time the same action or event happens in one story. Record local data in `example` as a JSON object and local comments in `note`. Keep occurrence status separate from card status. A positive integer `step` provides ordering within that scenario. Omit unknown steps. Regenerating the views resolves the current name and status from the shared card.
+- **Link** connects two card definitions. Put general rules and supported dependencies here. **Connection** connects two occurrences in the same scenario. Record the condition of a link or connection in `label`. Conditions, results and triggers remain in their stated scope. There is no automatic conversion from a local example to a general rule.
+- **Refinement** links a higher-level definition to recorded detail. Supply specific definition IDs or occurrence IDs when known. With a `scenarioId`, every specified child occurrence must belong to that scenario. Use only `scenarioId` when the entire scenario is the refinement. Use multiple refinements for alternate realizations of one definition. Refinements can form several levels. Their child lists express scope without adding order or causality. Cycles are validation errors.
+
+Valid stages are `domain-discovery`, `big-picture`, `process-level`, `design-level` and `context-mapping`. Valid statuses are `confirmed`, `proposed`, `open`, `disputed`, `resolved` and `superseded`. Card kinds are `actor`, `command`, `aggregate`, `invariant`, `event`, `policy`, `read-model`, `external`, `context`, `term`, `requirement`, `decision` and `hotspot`.
+
+Use `relation` when the connection's meaning is known.
+
+| Relation | Meaning |
+| --- | --- |
+| `initiates` | Starts a command |
+| `produces` | Results in an event or state |
+| `triggers` | Starts a reaction to a fact |
+| `informs` | Provides input for a decision |
+| `precedes` | Records ordering |
+| `constrains` | Records an applicable rule |
+| `concerns` | Relates supporting information |
+
+The demo uses `E8` for “Transaction amount assigned” in both Partial payment assignment and Full payment assignment. `O104` records the partial assignment in `S1`. Its local connections preserve the pending balance. `O204` records the full assignment in `S2`. Its connections reach the coverage policy and settlement. The global `E8 → P2` link keeps the coverage condition. `F1` identifies occurrences from `S2` that refine `E100`. A separate proposed refinement points into `S5`.
+
+To remove an occurrence, remove or explicitly revise connections and refinements that refer to its ID. To remove a shared card, first inspect its uses and explicitly revise every dependent reference. The validator reports dangling references.
+
+## Check, inspect and compare
+
+From a repository checkout run the CLI with the path to your workshop model.
+
+```sh
+python3 storm/workshop.py model.json --check
+python3 storm/workshop.py model.json --audit-process
+python3 storm/workshop.py model.json --audit-process --scenario S2
+python3 storm/workshop.py model.json --impact E8
+python3 storm/workshop.py model.json --compare previous-model.json
+python3 storm/workshop.py model.json --no-board
+```
+
+Validation errors exit unsuccessfully. The audit reports potential gaps and business review questions. It checks each scenario against its own occurrences, edges and steps. Its optional section for unplaced process definitions uses general links. Legacy models retain the whole-model audit. Audit, validation, impact and comparison are read-only. `--no-board` writes `model.md`.
+
+Impact shows exact uses, recorded local connections and representative shortest paths through definition links. Each path includes the recorded link statuses. Scoped refinements appear with their own scenario and occurrence IDs, including when they form several levels. A bounded context report also lists definitions assigned to the context and their uses. Use `--compare` to identify scenarios to review after model changes. Ask whether a change affects business meaning before revising other scenarios or their confirmation status.
+
+## Migrate a v1 workshop
+
+Version 1 works with the same CLI. Its existing steps, lanes, statuses and links continue to drive the legacy views. To start adding explicit scenarios to a copy, preview and export the model.
+
+```sh
+python3 storm/workshop.py model.json --migration-preview
+python3 storm/workshop.py model.json --migrate-v2 --output model-v2.json
+python3 storm/workshop.py model-v2.json --check
+```
+
+Export preserves IDs and original data and fills only the version number and the new, empty arrays. An existing output path is rejected. Preview highlights lanes and matching labels to review. Participants determine story boundaries, whether meanings can be shared, and the evidence for origin stages. Use a separate workshop directory to generate and compare views of the migrated copy.

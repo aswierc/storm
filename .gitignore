@@ -3,6 +3,7 @@ architecture/
 board.html
 model.json
 model.md
+!/docs/model.md
 
 # Local development
 __pycache__/
