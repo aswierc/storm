@@ -7,10 +7,11 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
+const { checkScenarios, checkLargeBoard } = require("./scenarios_browser.cjs");
 
 const root = join(__dirname, "..");
 const fixture = readFileSync(join(root, "examples", "term-deposit.json"));
-const workshop = join(root, "skills", "big-picture", "scripts", "workshop.py");
+const workshop = join(root, "storm", "workshop.py");
 
 function regenerate(modelPath, bytes) {
   writeFileSync(modelPath, bytes);
@@ -682,6 +683,8 @@ async function main() {
     await checkLongDesignText(page, directory);
     await checkProcess(page, directory);
     await checkProcessReturn(page, directory);
+    await checkScenarios(page, directory, regenerate);
+    await checkLargeBoard(page, directory, regenerate);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
     console.log("Offline board browser checks passed.");

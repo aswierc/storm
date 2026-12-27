@@ -8,9 +8,7 @@
   const zoomLevel = document.getElementById("zoom-level");
   const previous = document.getElementById("previous-step");
   const next = document.getElementById("next-step");
-  const allNotes = new Map([...world.querySelectorAll(".note")].map(node => [
-    node.dataset.id, {node, w: node.offsetWidth, h: node.offsetHeight}
-  ]));
+  const {notes: allNotes} = window.stormData;
   let width, height, notes, steps;
   let suppressedIds = new Set();
   const svgNS = "http://www.w3.org/2000/svg";
@@ -20,7 +18,11 @@
   const storagePrefix = "storm-camera-v1:" + location.pathname;
   const boardViews = new Map();
   let activeBoard = "overview";
-  const storageKey = () => activeBoard === "overview" ? storagePrefix : storagePrefix + "#" + activeBoard;
+  let cameraScope = "";
+  const storageKey = () => {
+    const board = activeBoard === "overview" ? storagePrefix : storagePrefix + "#" + activeBoard;
+    return cameraScope ? board + "/" + cameraScope : board;
+  };
   const pointers = new Map();
 
   let view = {x: 24, y: 92, scale: 1};
@@ -67,6 +69,9 @@
     viewport.style.setProperty("--grid-size", `${gridSize}px`);
     viewport.style.setProperty("--grid-offset-x", `${view.x % gridSize}px`);
     viewport.style.setProperty("--grid-offset-y", `${view.y % gridSize}px`);
+    if (cameraScope.startsWith("page/")) {
+      world.style.setProperty("--scenario-caption-scale", Math.max(1, Math.min(8, 0.9 / view.scale)));
+    }
     const level = detail(view.scale);
     if (viewport.dataset.detail !== level) viewport.dataset.detail = level;
     const percentage = Math.round(view.scale * 100);
@@ -241,7 +246,7 @@
 
   function save() {
     const saved = {view: {...view}, anchor: anchorInView()};
-    boardViews.set(activeBoard, saved);
+    boardViews.set(storageKey(), saved);
     try {
       localStorage.setItem(storageKey(), JSON.stringify(saved));
     } catch {
@@ -250,8 +255,8 @@
   }
 
   function restore() {
-    if (boardViews.has(activeBoard)) {
-      const saved = boardViews.get(activeBoard);
+    if (boardViews.has(storageKey())) {
+      const saved = boardViews.get(storageKey());
       if (activeBoard === "process" && saved.anchor && suppressedIds.has(saved.anchor.id)) return false;
       view = {...saved.view};
       return true;
@@ -530,7 +535,7 @@
     scheduleRender();
   }
 
-  function setBoard(key, ids, suppressed = []) {
+  function setBoard(key, ids, suppressed = [], scope = "") {
     if (frame) cancelAnimationFrame(frame);
     if (animation) cancelAnimationFrame(animation);
     clearTimeout(saveTimer);
@@ -538,14 +543,15 @@
     animation = null;
     if (notes) save();
     activeBoard = key;
+    cameraScope = scope;
     notes = new Map();
     for (const id of ids) {
-      const card = allNotes.get(id);
-      if (card) {
-        const {node} = card;
+      const node = allNotes.get(id);
+      if (node) {
         notes.set(id, {
-          ...card, x: Number(node.dataset.x), y: Number(node.dataset.y),
-          w: parseFloat(node.style.width) || card.w, h: parseFloat(node.style.height) || card.h,
+          node, x: Number(node.dataset.x), y: Number(node.dataset.y),
+          w: parseFloat(node.style.width) || node.offsetWidth,
+          h: parseFloat(node.style.height) || node.offsetHeight,
         });
       }
     }
@@ -553,7 +559,13 @@
     visibleIds = new Set(notes.keys());
     selectionIds = [];
     updateExtent(suppressed);
-    if (!restore()) view = initialView(true);
+    if (!restore()) {
+      view = initialView(true);
+      if (scope) {
+        const area = usableArea(false);
+        view = centerAt(width / 2, height / 2, Math.min(1, area.w / width, area.h / height), area);
+      }
+    }
     render();
   }
 

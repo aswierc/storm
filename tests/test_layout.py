@@ -4,7 +4,8 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/big-picture/scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "board"), str(ROOT / "storm")]
 from board_layout import CARD_H, CARD_W, layout, stage_layouts
 
 

@@ -3,11 +3,10 @@
 
   const svg = document.getElementById("connections");
   const mode = document.getElementById("connection-mode");
-  const {links, views} = JSON.parse(document.getElementById("board-data").textContent);
-  const flow = new Map(links.flatMap((edge, index) => {
-    const type = views.process.flow?.[index];
-    return type ? [[edge, type]] : [];
-  }));
+  const {
+    links: definitionLinks, localLinks, views, viewLinks, notes: allNotes, definition
+  } = window.stormData;
+  let links = definitionLinks, flow = new Map(), edgesByCard, pairedEdges;
   const flowOption = mode.querySelector('[value="flow"]');
   const processModeKey = "storm:connections:v1:" + location.pathname + "#process";
   let processMode = "flow";
@@ -19,30 +18,32 @@
     // View settings remain available in memory.
   }
   const namespace = "http://www.w3.org/2000/svg";
-  const allNotes = new Map([...document.querySelectorAll(".note")].map(node => [
-    node.dataset.id, {node, halfW: node.offsetWidth / 2, halfH: node.offsetHeight / 2}
-  ]));
-  const edgesByCard = new Map([...allNotes.keys()].map(id => [id, new Set()]));
-  const pairedEdges = new Map();
-  for (const edge of links) {
-    edgesByCard.get(edge.from).add(edge);
-    edgesByCard.get(edge.to).add(edge);
-    const pair = [edge.from, edge.to].sort().join(" ");
-    if (!pairedEdges.has(pair)) pairedEdges.set(pair, []);
-    pairedEdges.get(pair).push(edge);
+  function indexLinks(edges) {
+    const byCard = new Map(), pairs = new Map();
+    for (const edge of edges) {
+      for (const id of [edge.from, edge.to]) {
+        if (!byCard.has(id)) byCard.set(id, new Set());
+        byCard.get(id).add(edge);
+      }
+      const pair = [edge.from, edge.to].sort().join(" ");
+      if (!pairs.has(pair)) pairs.set(pair, []);
+      pairs.get(pair).push(edge);
+    }
+    return [byCard, pairs];
   }
 
-  const isKind = (id, kind) => allNotes.get(id).node.dataset.kind === kind;
+  const [definitionEdges, definitionPairs] = indexLinks(definitionLinks);
+  const isKind = (id, kind) => definition(id)?.kind === kind;
   const designBridges = new Set();
-  for (const edge of links) {
+  for (const edge of definitionLinks) {
     if (isKind(edge.from, "aggregate") && isKind(edge.to, "aggregate")) designBridges.add(edge);
     if (!isKind(edge.from, "event") || !isKind(edge.to, "policy")) continue;
-    const upstream = new Set([...edgesByCard.get(edge.from)].filter(link =>
+    const upstream = new Set([...(definitionEdges.get(edge.from) || [])].filter(link =>
       link.to === edge.from && isKind(link.from, "aggregate")).map(link => link.from));
     if (!upstream.size) continue;
-    for (const reaction of edgesByCard.get(edge.to)) {
+    for (const reaction of definitionEdges.get(edge.to) || []) {
       if (reaction.from !== edge.to || !isKind(reaction.to, "command")) continue;
-      const downstream = [...edgesByCard.get(reaction.to)].some(link =>
+      const downstream = [...(definitionEdges.get(reaction.to) || [])].some(link =>
         link.from === reaction.to && isKind(link.to, "aggregate") && !upstream.has(link.to));
       if (downstream) {
         designBridges.add(edge);
@@ -571,7 +572,7 @@
       return {left, top, right: left + px("width"), bottom: top + px("height")};
     });
     for (const [id, {x, y}] of notes) {
-      if (allNotes.get(id).node.dataset.kind !== "context") continue;
+      if (allNotes.get(id).dataset.kind !== "context") continue;
       const bounds = frameBounds.find(box => x > box.left && x < box.right && y > box.top && y < box.bottom);
       if (!bounds) continue;
       const {left, top, right, bottom} = bounds;
@@ -583,20 +584,34 @@
     }
   }
 
-  function setBoard(key, ids) {
+  function setBoard(key, ids, classifications = views[key].flow, local = false) {
     if (board !== "process") sharedMode = mode.value;
     board = key;
     flowOption.hidden = flowOption.disabled = key !== "process";
     mode.value = key === "process" ? processMode : sharedMode;
+    const source = local ? localLinks : viewLinks?.[key] || definitionLinks;
+    const membership = new Set(ids);
+    flow = new Map(Object.entries(classifications || {}).flatMap(([index, type]) => {
+      const edge = source[index];
+      return edge && membership.has(edge.from) && membership.has(edge.to) ? [[edge, type]] : [];
+    }));
+    if (source === definitionLinks) {
+      links = definitionLinks;
+      edgesByCard = definitionEdges;
+      pairedEdges = definitionPairs;
+    } else {
+      links = source.filter(edge => membership.has(edge.from) && membership.has(edge.to));
+      [edgesByCard, pairedEdges] = indexLinks(links);
+    }
     notes = new Map();
-    for (const id of ids) {
-      const card = allNotes.get(id);
-      if (card) {
-        const halfW = parseFloat(card.node.style.width) / 2 || card.halfW;
-        const halfH = parseFloat(card.node.style.height) / 2 || card.halfH;
+    for (const id of membership) {
+      const node = allNotes.get(id);
+      if (node) {
+        const halfW = (parseFloat(node.style.width) || node.offsetWidth) / 2;
+        const halfH = (parseFloat(node.style.height) || node.offsetHeight) / 2;
         notes.set(id, {
-          x: Number(card.node.dataset.x) + halfW,
-          y: Number(card.node.dataset.y) + halfH,
+          x: Number(node.dataset.x) + halfW,
+          y: Number(node.dataset.y) + halfH,
           halfW, halfH
         });
       }
@@ -637,7 +652,7 @@
     updatePositions(ids) {
       for (const id of ids) {
         const note = notes.get(id);
-        if (note) note.x = Number(allNotes.get(id).node.dataset.x) + note.halfW;
+        if (note) note.x = Number(allNotes.get(id).dataset.x) + note.halfW;
       }
       positionsChanged = true;
     }

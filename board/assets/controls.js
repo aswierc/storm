@@ -1,7 +1,8 @@
 (() => {
-  const {cards} = JSON.parse(document.getElementById("board-data").textContent);
-  const byId = new Map(cards.map(card => [card.id, card]));
-  const notes = new Map([...document.querySelectorAll(".note")].map(note => [note.dataset.id, note]));
+  const {
+    notes, definitions, occurrences, scenarios, definition
+  } = window.stormData;
+  const exactIds = new Map([...definitions.keys(), ...occurrences.keys()].map(id => [id.toLocaleLowerCase("en"), id]));
   const find = id => document.getElementById(id);
   const viewport = find("viewport");
   const camera = window.stormViewport;
@@ -24,9 +25,17 @@
   const relationMode = find("connection-mode");
   const backlogToggle = find("toggle-backlog");
   const settingsKey = "storm:tools:v1:" + location.pathname;
-  const corpus = new Map(cards.map(card => [card.id,
-    [card.id, card.text, card.source, card.note, card.lane].filter(Boolean).join(" ").toLocaleLowerCase("en")
+  const definitionText = new Map([...definitions.values()].map(card => [card.id,
+    [card.id, card.text, card.definition, card.source, card.note, card.lane].filter(Boolean).join(" ")
   ]));
+  const corpus = new Map([...definitionText, ...[...occurrences.values()].map(item => [item.id, [
+    item.id, definitionText.get(item.cardId), scenarios.get(item.scenarioId).name, item.note, item.lane,
+    item.example && JSON.stringify(item.example)
+  ].filter(Boolean).join(" ")])].map(([id, value]) => [id, value.toLocaleLowerCase("en")]));
+  const searchSummary = document.createElement("output");
+  searchSummary.className = "search-summary sr-only";
+  searchSummary.setAttribute("aria-live", "polite");
+  searchForm.append(searchSummary);
   const revealed = new Set();
   let focused = new Set();
   let results = [];
@@ -37,6 +46,10 @@
   let timelineIds = [];
   let backlogIds = [];
   let matchingBacklogIds = [];
+
+  function countOf(count, singular, plural) {
+    return count + " " + (count === 1 ? singular : plural);
+  }
 
   function storage(action, fallback) {
     try {
@@ -90,43 +103,64 @@
     const sectionToggle = design || process;
     const collapsed = isCollapsed();
     const parkedLabel = design ? "Unassigned" : "Backlog";
-    const exact = query && (byId.has(query) ? query : cards.find(card => card.id.toLocaleLowerCase("en") === folded)?.id);
+    const exact = query && (corpus.has(query) ? query : exactIds.get(folded));
     const visible = new Set();
     timelineIds = [];
     backlogIds = [];
     matchingBacklogIds = [];
     results = [];
     let hasOutsideResults = false;
+    let definitionMatches = 0, occurrenceMatches = 0;
     resultIndex = -1;
     searchForm.classList.toggle("searching", Boolean(query));
-    for (const card of cards) {
-      const matchesFilters = (!kind.value || kind.value === card.kind)
-        && (!state.value || state.value === card.status);
-      const matchesSearch = !query || (exact ? exact === card.id : corpus.get(card.id).includes(folded));
-      const inBacklog = parked.has(card.id);
-      const historical = card.kind === "hotspot" && card.status === "resolved";
-      const hiddenResolved = hideResolved.checked && historical && !(process && query && resolved.has(card.id));
-      const matches = matchesFilters && matchesSearch && !hiddenResolved;
-      if (!members.has(card.id)) {
-        notes.get(card.id).hidden = true;
-        if (query && matches) {
-          results.push(card.id);
-          hasOutsideResults = true;
-        }
+    const matchesId = id => {
+      if (!query) return true;
+      if (exact) return exact === id || (definitions.has(exact) && occurrences.get(id)?.cardId === exact);
+      return corpus.get(id).includes(folded);
+    };
+    const filtered = card => (!kind.value || kind.value === card.kind) && (!state.value || state.value === card.status);
+    for (const [id, note] of notes) {
+      if (!members.has(id)) {
+        note.hidden = true;
         continue;
       }
-      const forced = revealed.has(card.id) || focused.has(card.id);
-      if (inBacklog && (matches || forced)) matchingBacklogIds.push(card.id);
+      const card = definition(id);
+      const inBacklog = parked.has(id);
+      const historical = card.kind === "hotspot" && card.status === "resolved";
+      const hiddenResolved = hideResolved.checked && historical && !(process && query && resolved.has(id));
+      const matches = filtered(card) && matchesId(id) && !hiddenResolved;
+      const forced = revealed.has(id) || focused.has(id);
+      if (inBacklog && (matches || forced)) matchingBacklogIds.push(id);
       const hiddenBySectionCollapse = sectionToggle && collapsed && inBacklog;
       const shown = !hiddenBySectionCollapse && (forced ||
-        (matches && (!collapsed || !inBacklog || exact === card.id)));
-      notes.get(card.id).hidden = !shown;
+        (matches && (!collapsed || !inBacklog || exact === id)));
+      note.hidden = !shown;
       if (shown) {
-        visible.add(card.id);
-        (inBacklog ? backlogIds : timelineIds).push(card.id);
+        visible.add(id);
+        (inBacklog ? backlogIds : timelineIds).push(id);
       }
-      if (query && matchesSearch && (shown || (sectionToggle && inBacklog && matches))) results.push(card.id);
     }
+    if (query) {
+      // Scan text across the model while only mounting the active view's notes.
+      for (const id of corpus.keys()) {
+        if (!matchesId(id)) continue;
+        const card = definition(id);
+        const historical = card.kind === "hotspot" && card.status === "resolved";
+        const matches = filtered(card) && (!hideResolved.checked || !historical || (process && resolved.has(id)));
+        if (members.has(id)) {
+          if (!visible.has(id) && !(sectionToggle && parked.has(id) && matches)) continue;
+        } else {
+          if (!matches) continue;
+          hasOutsideResults = true;
+        }
+        results.push(id);
+        if (occurrences.has(id)) occurrenceMatches++;
+        else definitionMatches++;
+      }
+    }
+    const matchesSummary = countOf(definitionMatches, "definition", "definitions") + " · " +
+      countOf(occurrenceMatches, "occurrence", "occurrences");
+    searchSummary.textContent = query ? (scenarios.size ? matchesSummary : countOf(results.length, "card", "cards")) : "";
     const selected = selection.getSelected();
     if (selected && !visible.has(selected)) selection.clearSelection();
     if (process) backlogToggle.checked = collapsed;
@@ -137,13 +171,28 @@
     const count = find("count");
     count.textContent = focused.size ? `${[...focused].filter(id => visible.has(id)).length} in focus · ${members.size} cards`
       : `${visible.size} / ${members.size} cards`;
+    if (scenarios.size) {
+      const shown = [...visible];
+      const definitionsShown = new Set(shown.map(id => definition(id).id)).size;
+      const occurrencesShown = shown.filter(id => occurrences.has(id)).length;
+      count.textContent = views.isOccurrenceView()
+        ? `${occurrencesShown} / ${members.size} occurrences · ${definitionsShown} definitions`
+        : `${definitionsShown} / ${members.size} definitions`;
+      const page = views.scenarioPage();
+      if (page) count.textContent += ` · Page ${page[0]} / ${page[1]}`;
+      count.title = `Workshop total: ${definitions.size} definitions · ${occurrences.size} occurrences`;
+    }
     const empty = find("empty");
     empty.hidden = visible.size > 0;
     const activeFilters = query || kind.value || state.value || (!process && hideResolved.checked);
     if (query && !visible.size && hasOutsideResults) {
-      empty.firstElementChild.textContent = "Matches in Overview. Press Enter to open one.";
+      empty.firstElementChild.textContent = scenarios.size
+        ? `${matchesSummary} match elsewhere. Press Enter to open one.`
+        : "Matches in Overview. Press Enter to open one.";
     } else if (sectionToggle && collapsed && !visible.size && results.length) {
       empty.firstElementChild.textContent = `Matches in ${parkedLabel}. Press Enter to open one.`;
+    } else if (views.isOccurrenceView() && !members.size) {
+      empty.firstElementChild.textContent = "No occurrences in this scenario.";
     } else if (!members.size) {
       empty.firstElementChild.textContent = views.current() === "context"
         ? "Add a bounded context to map its connections here."
@@ -154,7 +203,7 @@
       empty.firstElementChild.textContent = collapsed && !activeFilters
         ? parkedLabel + " is collapsed." : "No cards match these filters.";
     }
-    filterCount.textContent = `${visible.size} of ${members.size} cards shown`;
+    filterCount.textContent = `${visible.size} of ${members.size} ${views.isOccurrenceView() ? "occurrences" : "cards"} shown`;
     filterBadge.textContent = String(visible.size);
     filterBadge.hidden = !(activeFilters || (!sectionToggle && collapsed && parked.size));
     timelineResults.textContent = `${process ? "Flow" : views.hasTimeline() ? "Timeline" : "Board"} ${timelineIds.length}`;
@@ -176,10 +225,15 @@
 
   function cycleResults(reverse) {
     if (!results.length) return;
-    resultIndex = resultIndex < 0 && reverse ? results.length - 1
-      : (resultIndex + (reverse ? -1 : 1) + results.length) % results.length;
+    if (scenarios.size && resultIndex < 0 && !reverse) {
+      resultIndex = results.findIndex(id => views.membership().has(id));
+      if (resultIndex < 0) resultIndex = 0;
+    } else {
+      resultIndex = resultIndex < 0 && reverse ? results.length - 1
+        : (resultIndex + (reverse ? -1 : 1) + results.length) % results.length;
+    }
     const id = results[resultIndex];
-    views.openCard(id);
+    views.openCard(id, views.current(), {updateURL: scenarios.size ? true : undefined});
     resultIndex = results.indexOf(id);
   }
 

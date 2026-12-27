@@ -4,17 +4,20 @@ from hashlib import sha256
 from html import escape
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import re
-from shutil import copytree
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
 from xml.etree.ElementTree import TreeBuilder
 
-SKILLS = Path(__file__).resolve().parents[1] / "skills"
-sys.path.insert(0, str(SKILLS / "big-picture" / "scripts"))
+ROOT = Path(__file__).resolve().parents[1]
+SKILLS = ROOT / "skills"
+INSTALLER = ROOT / "tools/install_skills.py"
+sys.path[:0] = [str(ROOT / "board"), str(ROOT / "storm")]
+NO_STORM_HOME = {key: value for key, value in os.environ.items() if key != "STORM_HOME"}
 from board_view import KINDS, STATUS, render
 
 
@@ -172,22 +175,32 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(payload["cards"], model["cards"])
         self.assertEqual(payload["links"], model["links"])
 
-    def test_every_standalone_skill_regenerates_identical_views_without_rewriting_v1_json(self):
+    def test_every_installed_skill_regenerates_identical_views_without_rewriting_v1_json(self):
         expected = None
         with TemporaryDirectory() as work:
+            installation = Path(work) / "installation"
+            subprocess.run([sys.executable, "-B", INSTALLER, "--dest", installation], cwd=work,
+                           check=True, stdout=subprocess.DEVNULL)
+            renderer = installation / ".storm-runtime/board/board_view.py"
+            original = renderer.read_bytes()
+            subprocess.run([sys.executable, "-B", INSTALLER, "--dest", installation, "--no-board",
+                            "process-level"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+            self.assertEqual(renderer.read_bytes(), original)
+            self.assertEqual(len(list(installation.rglob("board_view.py"))), 1)
             for skill in sorted(SKILLS.glob("*/SKILL.md")):
                 with self.subTest(skill=skill.parent.name):
-                    standalone = Path(work) / skill.parent.name
-                    copytree(skill.parent, standalone)
-                    model = standalone / "model.json"
+                    installed = installation / skill.parent.name
+                    workshop = Path(work) / skill.parent.name
+                    workshop.mkdir()
+                    model = workshop / "model.json"
                     model.write_bytes(RENEWALS.encode())
-                    script = standalone / "scripts/workshop.py"
-                    subprocess.run([sys.executable, "-B", script, model, "--check"], check=True,
-                                   stdout=subprocess.DEVNULL)
+                    script = installed / "scripts/workshop.py"
+                    subprocess.run([sys.executable, "-B", script, model, "--check"], cwd=work,
+                                   env=NO_STORM_HOME, check=True, stdout=subprocess.DEVNULL)
                     self.assertFalse(model.with_name("board.html").exists())
                     for _ in range(2):
-                        subprocess.run([sys.executable, "-B", script, model], check=True,
-                                       stdout=subprocess.DEVNULL)
+                        subprocess.run([sys.executable, "-B", script, model], cwd=work, env=NO_STORM_HOME,
+                                       check=True, stdout=subprocess.DEVNULL)
                         self.assertEqual(model.read_bytes(), RENEWALS.encode())
                         views = tuple(model.with_name(name).read_bytes() for name in ("board.html", "model.md"))
                         if expected is None:
@@ -210,6 +223,53 @@ class BoardTest(unittest.TestCase):
         for status in STATUS.values():
             self.assertIn(status, legend_text)
 
-    def test_standalone_skills_share_one_board_implementation(self):
+    def test_prefix_and_core_install_work_without_html_renderer(self):
+        with TemporaryDirectory() as work:
+            installation = Path(work) / "skills"
+            command = [sys.executable, "-B", INSTALLER, "--dest", installation,
+                       "--prefix", "example-", "--no-board"]
+            subprocess.run([*command, "process-level"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+            installed = installation / "example-process-level"
+            self.assertIn("name: example-process-level", (installed / "SKILL.md").read_text())
+            self.assertIn("$example-process-level", (installed / "agents/openai.yaml").read_text())
+            self.assertFalse((installation / ".storm-runtime/board").exists())
+            self.assertFalse((installation / "example-big-picture").exists())
+
+            model = Path(work) / "model.json"
+            model.write_text(RENEWALS, encoding="utf-8")
+            script = installed / "scripts/workshop.py"
+            for args in [["--check"], ["--audit-process"], ["--no-board"]]:
+                subprocess.run([sys.executable, "-B", script, model, *args], cwd=work, env=NO_STORM_HOME,
+                               check=True, stdout=subprocess.DEVNULL)
+            self.assertTrue(model.with_name("model.md").exists())
+            self.assertFalse(model.with_name("board.html").exists())
+            self.assertEqual(model.read_bytes(), RENEWALS.encode())
+
+            subprocess.run([*command, "big-picture"], cwd=work, check=True, stdout=subprocess.DEVNULL)
+            self.assertTrue((installation / "example-big-picture/SKILL.md").exists())
+            self.assertTrue(script.exists())
+
+    def test_installation_preserves_unmanaged_files_and_refuses_changed_managed_files(self):
+        with TemporaryDirectory() as work:
+            installation = Path(work)
+            command = [sys.executable, "-B", INSTALLER, "--dest", installation, "process-level"]
+            subprocess.run(command, cwd=work, check=True, stdout=subprocess.DEVNULL)
+            skill = installation / "process-level"
+            custom_file = skill / "custom.md"
+            custom_file.write_text("Personal note", encoding="utf-8")
+            subprocess.run(command, cwd=work, check=True, stdout=subprocess.DEVNULL)
+            self.assertEqual(custom_file.read_text(), "Personal note")
+
+            manifest = installation / ".storm-runtime/installed.json"
+            snapshot = manifest.read_bytes()
+            guide = skill / "SKILL.md"
+            guide.write_text("Custom instructions", encoding="utf-8")
+            result = subprocess.run(command, cwd=work, text=True, capture_output=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Local file has changes", result.stderr)
+            self.assertEqual(guide.read_text(), "Custom instructions")
+            self.assertEqual(manifest.read_bytes(), snapshot)
+
+    def test_installed_skills_share_one_board_implementation(self):
         tool = SKILLS.parent / "tools/sync_board.py"
         subprocess.run([sys.executable, "-B", tool, "--check"], check=True)

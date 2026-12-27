@@ -8,32 +8,10 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 
-from board_layout import CARD_H, CARD_W, stage_layouts
+from board_layout import CARD_H, CARD_W
+from board_projection import project_board
+from vocabulary import KINDS, STAGES, STATUS, VIEWS
 
-KINDS = {
-    "actor": ("Actor", "#fff3a7"), "command": ("Command", "#b6ddff"),
-    "aggregate": ("Aggregate", "#ffed88"), "invariant": ("Invariant", "#fff4c0"),
-    "event": ("Domain Event", "#ffbf7e"), "policy": ("Policy", "#dfc4ff"),
-    "read-model": ("Read Model", "#b2edc7"), "external": ("External System", "#f7b7cc"),
-    "context": ("Bounded Context", "#bce6e6"), "term": ("Term", "#e0e9fb"),
-    "requirement": ("Requirement", "#fafafa"), "decision": ("Decision", "#d0e7dc"),
-    "hotspot": ("Hot Spot", "#ff9aab"),
-}
-STAGES = {
-    "domain-discovery": ("Domain Discovery", "discovery"),
-    "big-picture": ("Big Picture", "big-picture"),
-    "process-level": ("Process Level", "process"),
-    "design-level": ("Design Level", "design"),
-    "context-mapping": ("Context Mapping", "context"),
-}
-VIEWS = {
-    "overview": "Overview", "discovery": "Discovery", "big-picture": "Big Picture",
-    "process": "Process", "design": "Design", "context": "Context",
-}
-STATUS = {
-    "confirmed": "Confirmed", "proposed": "Proposed", "open": "Open",
-    "disputed": "Disputed", "resolved": "Resolved", "superseded": "Superseded",
-}
 _CARD_GUIDE = {
     "event": ("E", "What happened"),
     "hotspot": ("H", "A question or conflict to resolve"),
@@ -58,7 +36,7 @@ _STATUS_GUIDE = {
     "superseded": "Replaced by a later conclusion",
 }
 
-_ASSETS = Path(__file__).with_name("board")
+_ASSETS = Path(__file__).with_name("assets")
 _ICON_PATHS = {
     "search": '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/>',
     "filters": '<path d="M2 4h12M2 8h12M2 12h12"/><path d="M5 2.5v3M11 6.5v3M7 10.5v3"/>',
@@ -110,13 +88,23 @@ def _legend():
             '0 to reset, F for Focus, and Esc to clear selection.</p></div></details>')
 
 
-def _focus(text, by_id):
+def _focus(text, by_id, scenarios, occurrences):
     """Render whole known IDs as links and keep their original wording."""
     parts, focus_ids = [], []
     for token in re.split(r"([\w-]+)", text):
         card = by_id.get(token)
         if card is None:
-            parts.append(escape(token))
+            scenario, occurrence = scenarios.get(token), occurrences.get(token)
+            if occurrence is not None:
+                scenario_id = escape(occurrence["scenarioId"])
+                href = f"#process/scenario-{scenario_id}/occurrence-{escape(token)}"
+            elif scenario is not None:
+                href = f"#process/scenario-{escape(token)}"
+            else:
+                parts.append(escape(token))
+                continue
+            focus_ids.append(token)
+            parts.append(f'<a href="{href}">{escape(token)}</a>')
             continue
         focus_ids.append(token)
         label, color = KINDS[card["kind"]]
@@ -178,6 +166,8 @@ def _toolbar(model, show_backlog):
                     f'{current}>{name}</button>')
     kinds = "".join(f'<option value="{kind}">{name}</option>' for kind, (name, _) in KINDS.items())
     states = "".join(f'<option value="{state}">{name}</option>' for state, name in STATUS.items())
+    scenario_select = """<label id="scenario-control" class="scenario-control" hidden>
+<span>Scenario</span><select id="scenario-view" aria-label="Process scenario"></select></label>"""
     return f"""<header class="topbar">
 <div class="workshop panel">
 <h1 class="workshop-title" title="{title}">{title}</h1>
@@ -211,6 +201,7 @@ def _toolbar(model, show_backlog):
 {_legend()}
 </nav>
 <nav class="board-tabs panel" aria-label="Workshop views">{''.join(tabs)}</nav>
+{scenario_select}
 </header>"""
 
 
@@ -233,11 +224,15 @@ def _navigation(show_minimap, show_backlog):
 
 
 def render(model: dict) -> str:
-    """Return a self-contained HTML page for a validated v1 board."""
+    """Return a self-contained HTML page for a validated workshop model."""
     cards = model["cards"]
-    views = stage_layouts(cards, model["links"])
+    views, projections = project_board(model)
     plan = views["overview"]
-    focus, focus_ids = _focus(model.get("focus", ""), {card["id"]: card for card in cards})
+    focus, focus_ids = _focus(
+        model.get("focus", ""), {card["id"]: card for card in cards},
+        {scenario["id"]: scenario for scenario in model.get("scenarios", ())},
+        {occurrence["id"]: occurrence for occurrence in model.get("occurrences", ())},
+    )
     context = ""
     if focus or model.get("next"):
         next_step = escape(model.get("next", ""))
@@ -250,11 +245,11 @@ def render(model: dict) -> str:
 {jump}</div></details>"""
     payload = json.dumps({"cards": cards, "links": model["links"], "focusIds": focus_ids,
                           "kinds": KINDS, "statuses": STATUS, "viewNames": VIEWS,
-                          "views": {key: asdict(value) for key, value in views.items()}})
+                          "views": {key: asdict(value) for key, value in views.items()}, **projections})
     # The payload is inert and '<' cannot begin a closing script tag in raw text.
     payload = payload.replace("<", r"\u003c")
     script = "\n".join((_ASSETS / asset).read_text(encoding="utf-8")
-                       for asset in ("views.js", "viewport.js", "connections.js", "selection.js", "controls.js"))
+                       for asset in ("registry.js", "views.js", "viewport.js", "connections.js", "selection.js", "controls.js"))
     style = (_ASSETS / "board.css").read_text(encoding="utf-8")
     digest = b64encode(sha256(script.encode()).digest()).decode()
     empty = "No cards match these filters." if cards else "This board is empty."
@@ -273,6 +268,9 @@ def render(model: dict) -> str:
 {_world(plan, cards)}
 </div><div id="board-guide" aria-hidden="true"></div></main>
 <div id="empty" class="panel empty"{' hidden' if cards else ''}><p>{empty}</p></div>
+<details class="panel popover" id="scenario-context" hidden>
+<summary><span id="scenario-summary"></span>{_icon("chevron")}</summary>
+<div class="flyout" id="scenario-body"></div></details>
 {context}
 <div class="board-status"><output id="count" aria-live="polite"></output>
 <button id="toggle-unassigned" class="panel" type="button" aria-expanded="false" hidden>

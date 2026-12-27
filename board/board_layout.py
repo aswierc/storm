@@ -317,8 +317,10 @@ CONTEXT_GROUPS = {
 }
 
 
-def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_label, display_name):
-    """Give single direct associations a frame, and keep shared cards outside those frames."""
+def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_label, display_name,
+                     assignments=None):
+    """Use explicit membership when available and direct associations otherwise."""
+    assignments = assignments or {}
     roots = {card["id"]: card for card in cards if card["kind"] == root_kind}
     if root_kind == "context" and not roots:
         return []
@@ -327,6 +329,9 @@ def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_labe
     for card in cards:
         key, kind = card["id"], card["kind"]
         if key in roots or kind not in unassigned_labels:
+            continue
+        if key in assignments:
+            grouped[assignments[key]].append(card)
             continue
         boundaries = neighbors[key] & roots.keys()
         if len(boundaries) > 1:
@@ -340,19 +345,30 @@ def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_labe
             + [(label, loose[kind]) for kind, label in unassigned_labels.items() if label])
 
 
-def stage_layouts(cards, links):
-    """Build view geometry from one v1 model."""
+def stage_layouts(cards, links, *, big_picture_cards=None, general_process_links=None,
+                  context_assignments=None):
+    """Build geometry for definition views."""
     from design_layout import design_layout
     from process_layout import process_layout
 
     neighbors = _neighbors(links)
+    if big_picture_cards is None:
+        big_picture_cards = cards
+    process_links = links if general_process_links is None else general_process_links
+    process_neighbors = neighbors if process_links is links else _neighbors(process_links)
+    context_groups = CONTEXT_GROUPS
+    if context_assignments:
+        context_groups = dict(CONTEXT_GROUPS, **{card["kind"]: None for card in cards
+                                                if card["id"] in context_assignments
+                                                and card["kind"] not in CONTEXT_GROUPS})
     return {
         "overview": _timeline_layout(cards, neighbors, {}),
         "discovery": _frame_layout(_discovery_groups(cards), neighbors),
-        "big-picture": _event_timeline(cards, neighbors, {"event", "hotspot"}, {"event"}),
-        "process": process_layout(cards, links, neighbors),
+        "big-picture": _event_timeline(big_picture_cards, neighbors, {"event", "hotspot"}, {"event"}),
+        "process": process_layout(cards, process_links, process_neighbors),
         "design": design_layout(cards, links, neighbors),
         "context": _frame_layout(_boundary_groups(
-            cards, neighbors, "context", CONTEXT_GROUPS, "Linked to multiple contexts", "Context",
+            cards, neighbors, "context", context_groups, "Linked to multiple contexts", "Context",
+            assignments=context_assignments,
         ), neighbors),
     }

@@ -10,6 +10,7 @@ from typing import Optional
 
 from board_layout import CARD_H, CARD_W, Layout, _frame_layout
 from process_audit import PROCESS_KINDS, flow_kind
+from vocabulary import KINDS
 
 
 NOTE = (142, 112)
@@ -202,7 +203,8 @@ def _note_size(card):
         if lines >= limit:
             break
     # Reserve room for the ID, card type, padding and the estimated lines of body text.
-    return width, max(height, 49 + ceil(min(lines, limit) * 15.6))
+    example_height = 35 if card.get("example") else 0
+    return width, max(height, 49 + ceil(min(lines, limit) * 15.6)) + example_height
 
 
 def _fragment(keys, incoming, outgoing, questions, cards, sizes, secondary_edges, priority):
@@ -253,9 +255,9 @@ def _reaches(source, target, outgoing):
     return False
 
 
-def process_layout(entries, links, neighbors):
-    """Keep each domain card unique and separate fragments from loose material."""
-    cards = {card["id"]: card for card in entries if card["kind"] in BACKLOG_GROUPS}
+def process_layout(entries, links, neighbors, *, scenario=False):
+    """Lay out one process projection, keeping occurrences separate."""
+    cards = {card["id"]: card for card in entries if scenario or card["kind"] in BACKLOG_GROUPS}
     kinds = {key: card["kind"] for key, card in cards.items()}
     flow = {index: kind for index, edge in enumerate(links) if (kind := flow_kind(edge, kinds))}
     incoming, outgoing = defaultdict(set), defaultdict(set)
@@ -289,7 +291,7 @@ def process_layout(entries, links, neighbors):
         return card.get("step", float("inf")), card.get("lane", ""), key
 
     active = {key for key, card in cards.items()
-              if card["kind"] in PROCESS_KINDS and (key in adjacent or "step" in card)}
+              if card["kind"] in PROCESS_KINDS and (scenario or key in adjacent or "step" in card)}
     questions, parked = defaultdict(list), defaultdict(list)
     resolved = []
     for key in sorted(cards, key=priority):
@@ -297,7 +299,7 @@ def process_layout(entries, links, neighbors):
         if key in active:
             continue
         if card["kind"] == "hotspot":
-            if card["status"] == "resolved":
+            if card["status"] == "resolved" and not scenario:
                 resolved.append(card)
                 continue
             targets = neighbors[key] & active
@@ -328,6 +330,18 @@ def process_layout(entries, links, neighbors):
         left += width + FRAGMENT_GAP
 
     main_size = (right + PADDING, bottom + PADDING)
+    if scenario:
+        if parked:
+            groups = [(KINDS[kind][0], group) for kind, group in parked.items()]
+            shelf = _frame_layout(groups, neighbors)
+            offset = bottom + FRAGMENT_GAP if fragments else 0
+            positions.update({key: (x, y + offset) for key, (x, y) in shelf.positions.items()})
+            sizes.update(dict.fromkeys(shelf.positions, (CARD_W, CARD_H)))
+            frames.extend((label, x, y + offset, w, h) for label, x, y, w, h in shelf.frames)
+            main_size = (max(main_size[0], shelf.width), offset + shelf.height)
+        return ProcessLayout(*main_size, positions, [], [], None, [], frames=frames, sizes=sizes,
+                             main_size=main_size, flow=flow, backlog_size=main_size, resolved_size=main_size)
+
     shelf_top = bottom + SHELF_GAP if fragments else 0
     groups, resolved_groups = [], []
     backlog_y = None
