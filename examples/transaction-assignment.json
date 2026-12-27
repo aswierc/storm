@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "title": "Transaction assignment · Fictional workshop",
+  "stage": "process-level",
+  "focus": "E1 · P1 · Suggestion refresh",
+  "next": "What should happen when a suggestion refresh fails?",
+  "cards": [
+    {"id":"A1","kind":"actor","text":"Employee","status":"confirmed","source":"Fictional workshop"},
+    {"id":"V1","kind":"read-model","text":"Available transaction amount","status":"confirmed","source":"Fictional workshop"},
+    {"id":"C1","kind":"command","text":"Assign transaction amount","status":"confirmed","source":"Fictional workshop"},
+    {"id":"E1","kind":"event","text":"Transaction amount assigned","step":1,"status":"confirmed","source":"Fictional workshop"},
+    {"id":"E2","kind":"event","text":"Available transaction amount decreased","status":"confirmed","source":"Fictional workshop"},
+    {"id":"E3","kind":"event","text":"Transaction partially settled","status":"confirmed","source":"Fictional workshop"},
+    {"id":"P1","kind":"policy","text":"Refresh suggestions after assignment","status":"confirmed","source":"Fictional workshop"},
+    {"id":"C2","kind":"command","text":"Refresh transaction suggestions","status":"confirmed","source":"Fictional workshop"},
+    {"id":"E4","kind":"event","text":"Transaction suggestions refreshed","status":"confirmed","source":"Fictional workshop"}
+  ],
+  "links": [
+    {"from":"V1","to":"A1","label":"informs","status":"confirmed","relation":"informs"},
+    {"from":"A1","to":"C1","label":"requests","status":"confirmed","relation":"initiates"},
+    {"from":"C1","to":"E1","label":"if accepted","status":"confirmed","relation":"produces"},
+    {"from":"E1","to":"E2","label":"reduces balance","status":"confirmed","relation":"produces"},
+    {"from":"E1","to":"E3","label":"if amount remains","status":"confirmed","relation":"produces"},
+    {"from":"E1","to":"P1","label":"triggers","status":"confirmed","relation":"triggers"},
+    {"from":"P1","to":"C2","label":"requests refresh","status":"confirmed","relation":"initiates"},
+    {"from":"C2","to":"E4","label":"on success","status":"confirmed","relation":"produces"}
+  ]
+}

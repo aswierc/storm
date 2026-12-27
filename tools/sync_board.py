@@ -11,6 +11,7 @@ REQUIRED = (
     "scripts/board_layout.py",
     "scripts/board_view.py",
     "scripts/design_layout.py",
+    "scripts/process_audit.py",
     "scripts/workshop.py",
     "references/workshop.md",
 )

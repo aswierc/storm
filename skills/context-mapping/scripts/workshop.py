@@ -8,6 +8,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from board_view import KINDS, STAGES, STATUS, render
+from process_audit import RELATIONS, audit_process
 
 MARK = '<!-- eventstorming-workshop-v1 -->'
 
@@ -71,12 +72,14 @@ def validate(data):
             warnings.append(f"{name} — no resolution recorded")
     for i, edge in enumerate(data["links"]):
         ctx = f"links[{i}]"
-        fields(edge, ctx, ["from", "to", "label", "status"])
+        fields(edge, ctx, ["from", "to", "label", "status"], ["relation"])
         for key in edge:
             string(edge[key], f"{ctx}.{key}")
         a, b = edge["from"], edge["to"]
         need(a in ids and b in ids, f"{ctx} — unknown card ID in {a} → {b}")
         need(edge["status"] in STATUS, f"{ctx} — unknown status")
+        if "relation" in edge:
+            need(edge["relation"] in RELATIONS, f"{ctx} — Unknown relation {edge['relation']!r}")
         identity = (a, b, edge["label"].strip().casefold())
         need(identity not in edges, f"{ctx} — duplicate link")
         edges.add(identity)
@@ -118,7 +121,8 @@ def document(model):
     if model["links"]:
         out.extend(['', '## Links', ''])
         for e in model["links"]:
-            out.append(f'- {clean(e["from"])} → {clean(e["to"])} · {clean(e["label"])} ({STATUS[e["status"]]})')
+            relation = f' · {e["relation"]}' if "relation" in e else ""
+            out.append(f'- {clean(e["from"])} → {clean(e["to"])} · {clean(e["label"])}{relation} ({STATUS[e["status"]]})')
     if cards:
         out.extend(['', '## Workshop graph', '', 'Dashed lines show unconfirmed or historical links.',
                     '', '```mermaid', 'flowchart LR'])
@@ -143,14 +147,22 @@ def count_label(items, noun):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="Validate the model without generating files")
+    mode.add_argument("--audit-process", action="store_true", help="Report process gaps without generating files")
     args = parser.parse_args()
     path = args.model
     try:
         model = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
         for warning in validate(model):
             print("Warning:", warning, file=sys.stderr)
-        if not args.check:
+        if args.audit_process:
+            findings = audit_process(model["cards"], model["links"])
+            for finding in findings:
+                print("Review:", finding)
+            if not findings:
+                print("No structural process warnings.")
+        elif not args.check:
             work = path.parent
             outputs = {work / "board.html": render(model) + '\n' + MARK + '\n',
                        work / "model.md": document(model)}
