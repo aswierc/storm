@@ -1,10 +1,14 @@
 """Offline, read-only HTML view for a workshop board."""
 
+import json
 import re
 from base64 import b64encode
-from collections import defaultdict
+from dataclasses import asdict
 from hashlib import sha256
 from html import escape
+from pathlib import Path
+
+from board_layout import CARD_H, CARD_W, stage_layouts
 
 KINDS = {
     "actor": ("Actor", "#fff3a7"), "command": ("Command", "#b6ddff"),
@@ -16,11 +20,15 @@ KINDS = {
     "hotspot": ("Hot Spot", "#ff9aab"),
 }
 STAGES = {
-    "domain-discovery": ("Domain Discovery", "event hotspot requirement term actor context decision"),
-    "big-picture": ("Big Picture", "event hotspot actor external context term"),
-    "process-level": ("Process Level", "event hotspot actor command policy read-model external"),
-    "design-level": ("Design Level", "event command aggregate invariant policy read-model hotspot decision"),
-    "context-mapping": ("Context Mapping", "context external event term hotspot decision"),
+    "domain-discovery": ("Domain Discovery", "discovery"),
+    "big-picture": ("Big Picture", "big-picture"),
+    "process-level": ("Process Level", "process"),
+    "design-level": ("Design Level", "design"),
+    "context-mapping": ("Context Mapping", "context"),
+}
+VIEWS = {
+    "overview": "Overview", "discovery": "Discovery", "big-picture": "Big Picture",
+    "process": "Process", "design": "Design", "context": "Context",
 }
 STATUS = {
     "confirmed": "Confirmed", "proposed": "Proposed", "open": "Open",
@@ -50,282 +58,35 @@ _STATUS_GUIDE = {
     "superseded": "Replaced by a later conclusion",
 }
 
-_STYLE = """
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;color:#202e37;background:#f6f7f6;font:15px/1.45 system-ui,sans-serif;overflow-wrap:anywhere}
-body{--inset:clamp(16px,2.4vw,48px)}
-header,nav,main{padding-inline:var(--inset)}
-header{background:white;padding-block:28px 20px;position:relative}
-h1,h2,h3,h4,p{margin:0}
-h1{font-size:clamp(24px,3vw,38px);letter-spacing:-.03em;line-height:1.2}
-header>p,h3,.type{font-size:12px;letter-spacing:.07em;text-transform:uppercase;font-weight:700}
-header>p{color:#176856;margin-bottom:8px;padding-right:98px}
-.intro,nav,.type{display:flex;align-items:center;gap:10px}
-.intro{align-items:flex-start;gap:24px;flex-wrap:wrap}
-.intro p{margin-top:14px;max-width:65ch;white-space:pre-wrap}
-.intro b{display:block;color:#54616b;font-size:13px}
-.intro a,.legend code{color:inherit;border:1px solid #20304024;border-radius:5px;
-  padding:2px 6px;font:600 13px ui-monospace,monospace}
-.intro a{display:inline-block;max-width:100%;text-underline-offset:2px}
-.intro a:hover,.intro a:focus-visible,.legend summary:focus-visible{outline:2px solid #176856;outline-offset:2px}
-nav{flex-wrap:wrap;gap:8px;background:white;padding-block:8px 12px;border-bottom:1px solid #d5dad9}
-input,select,button{padding:9px 12px;border:1px solid #bdc9ca;border-radius:7px;background:white;
-  font:inherit;font-size:14px;color:inherit;min-width:0;max-width:100%}
-input{width:clamp(160px,17vw,310px)}
-nav select,nav input,nav button{font-size:13px;height:37px;padding:7px 10px}
-nav button[aria-pressed=true]{color:white;background:#176856;border-color:#176856}
-nav button[aria-pressed=true]:hover{background:#105344}
-.tools,.arrows{display:flex;align-items:center;gap:6px}
-.tools{margin-left:auto}
-.tools label{display:flex;align-items:center;gap:7px;font-size:13px;color:#42535d}
-.tools select{width:92px}
-.arrows button{font-size:17px;line-height:1;width:38px;height:32px;padding:0}
-button,select{cursor:pointer}
-button:enabled:hover,select:hover{background:#f3f6f6}
-button:disabled{opacity:.42;cursor:default}
-output{color:#506068;font-size:13px;font-variant-numeric:tabular-nums}
-main{--w:260px;--gap:12px;--scale:1;padding-block:13px 40px;
-  background:radial-gradient(#d7dfdc .8px,transparent 1px) 0 0/16px 16px}
-.board-info{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;min-height:32px}
-#timeline{overflow:auto;max-height:72vh;border:1px solid #cbd9d5;border-radius:10px;
-  background:#ffffff75;scroll-padding-top:calc(42px * var(--scale))}
-#timeline.pannable{cursor:grab}
-#timeline.dragging{cursor:grabbing;user-select:none}
-#matrix,.pile{zoom:var(--scale)}
-#matrix{width:max-content;min-width:100%;padding-inline:14px}
-.axis,.row{display:grid;grid-template-columns:var(--tracks);column-gap:18px}
-.axis{position:sticky;top:0;z-index:2;background:#e6efec;border-bottom:1px solid #b8cfca;
-  margin-inline:-14px;padding-inline:14px}
-.axis h2{color:#254c44;font-size:14px;padding:9px 0;position:relative}
-.axis h2:before{content:"";position:absolute;inset:0 auto 0 -9px;border-left:1px solid #b8cfca}
-.lane{padding-block:12px 18px}
-.lane+.lane{border-top:1px solid #c3d3cf}
-h3{color:#31534b;margin-bottom:10px;font-size:12px;letter-spacing:.055em}
-.lane h3{position:sticky;left:12px;width:fit-content;max-width:min(75vw,680px);
-  border-left:3px solid #338977;padding-left:9px}
-.cell,.pile{display:grid;align-content:start;gap:var(--gap);min-width:0}
-.cell{grid-template-columns:repeat(var(--slots,1),var(--w));position:relative}
-.cell:before{content:"";position:absolute;inset:0 auto 0 -9px;border-left:1px dashed #cbd9d5}
-.pile{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--w)),1fr))}
-#backlog{border-top:0;padding:0;margin:20px 0 0}
-#backlog>summary{font-size:16px;font-weight:700;color:#254c44}
-#backlog>summary span{font-size:13px;font-weight:400;color:#506068;margin-left:8px}
-.pool{margin-top:16px}
-article{cursor:auto;min-width:0;align-self:start;padding:13px 14px;border-radius:5px;
-  box-shadow:0 2px 3px #1a28361c,0 5px 10px #1a283609;border:1px solid #20304018;scroll-margin:14px}
-article:target,article:focus-visible{outline:3px solid #0b6252;outline-offset:3px}
-.type{justify-content:space-between}
-.type b{font:600 13px ui-monospace,monospace;text-transform:none;letter-spacing:0;min-width:0}
-h4{font-size:16px;line-height:1.35;margin:8px 0 10px;white-space:pre-wrap}
-.peek{display:none}
-.compact{--w:202px;--gap:9px}
-.compact article{padding:9px 11px}
-.compact .peek{display:block;font:600 15px/1 system-ui;padding:3px 6px;background:#ffffff61;border:0}
-.compact article:not(.expanded) :is(.type span,.meta,details,.links){display:none}
-.compact h4{font-size:14px;margin:5px 0 0}
-.compact .expanded .meta{margin-top:8px}
-.compact .expanded .type{flex-wrap:wrap}
-.meta,details,.links{font-size:13px}
-.status{font-weight:600}
-.status:before{content:"";display:inline-block;width:8px;height:8px;background:#62717b;border-radius:100%;margin-right:6px}
-.confirmed:before,.resolved:before{background:#11604b}
-.open:before,.disputed:before{background:#a5282a}
-.proposed:before{background:#674094}
-details,.links{margin-top:10px;border-top:1px solid #202e3730;padding-top:8px}
-summary{cursor:pointer}
-details p{white-space:pre-wrap;margin-top:6px}
-.legend{border:0;margin:0;padding:0}
-.legend summary{position:absolute;right:var(--inset);top:19px;color:#176856;
-  border:1px solid #bdc9ca;border-radius:7px;padding:6px 12px;font-weight:600}
-.legend summary:hover,.legend[open] summary{background:#edf6f2}
-.legend h2{margin:18px 0 10px;font-size:14px}
-.legend ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));
-  gap:12px 18px;list-style:none;padding:0;margin:0}
-.legend li{display:flex;align-items:flex-start;gap:9px}
-.legend code{min-width:36px;text-align:center;padding:5px 3px}
-.legend small{display:block;color:#54616b;font:inherit}
-.legend .states li{display:block}
-.legend .states small{margin-left:14px}
-.links a{display:block;color:inherit;text-underline-offset:3px;margin-bottom:3px}
-.links a+a{margin-top:8px}
-@media(max-width:780px){
-  header{padding-block:20px 10px}.intro{gap:0;display:block}
-  .legend summary{top:10px}
-  nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-  input{width:100%;grid-column:1/-1}nav select,nav button{padding-inline:4px;font-size:12px}nav button{height:auto;min-height:37px}
-  .tools{grid-column:1/-1;margin-left:0;justify-content:space-between}
-  .tools button,.tools label,.tools select{font-size:12px}
-  .tools select{width:66px}
-  .tools{gap:4px}
-  #reset{grid-column:1/-1}
-  main{--w:min(253px,78vw)}
+_ASSETS = Path(__file__).with_name("board")
+_ICON_PATHS = {
+    "search": '<circle cx="7" cy="7" r="4.25"/><path d="m10.25 10.25 3.25 3.25"/>',
+    "filters": '<path d="M2 4h12M2 8h12M2 12h12"/><path d="M5 2.5v3M11 6.5v3M7 10.5v3"/>',
+    "focus": '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',
+    "links": '<path d="M6.5 9.5l3-3m-4.9 1.2-1.6 1.6a2.6 2.6 0 0 0 3.7 3.7l1.5-1.5m-.4-7 1.5-1.5A2.6 2.6 0 1 1 13 6.7l-1.6 1.6"/>',
+    "help": '<circle cx="8" cy="8" r="6"/><path d="M6.2 6a1.8 1.8 0 1 1 3.3 1c-.7.8-1.5.8-1.5 1.8m0 2.2h.01"/>',
+    "chevron": '<path d="m4 6 4 4 4-4"/>',
+    "left": '<path d="m9.5 3.5-4.5 4.5 4.5 4.5"/>',
+    "right": '<path d="M6.5 3.5 11 8l-4.5 4.5"/>',
+    "minus": '<path d="M3.5 8h9"/>',
+    "plus": '<path d="M3.5 8h9M8 3.5v9"/>',
+    "fit": '<path d="M6 3H3v3m7-3h3v3m0 4v3h-3m-4 0H3v-3"/>',
+    "reset": '<path d="M3 7a5 5 0 1 1 .8 4M3 3v4h4"/>',
+    "backlog": '<path d="M5 3h6l3 5v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8l3-5Zm-3 5h4l1 2h2l1-2h4"/>',
+    "close": '<path d="m4 4 8 8m0-8-8 8"/>',
+    "map": '<path d="m2 4 4-2 4 2 4-2v10l-4 2-4-2-4 2V4Zm4-2v10m4-8v10"/>',
 }
-@media print{
-  @page{size:landscape;margin:12mm}
-  body{background:white;print-color-adjust:exact}nav,.arrows,.legend,.axis,.peek{display:none!important}
-  header,main{padding:0 0 12px;background:none}
-  #timeline{max-height:none;overflow:visible;border:0}
-  #matrix,.pile{zoom:1;width:100%;padding:0}
-  .row,.pile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-  .cell{display:block;grid-column:auto!important}
-  .cell:before{content:"Step " attr(data-step);font-weight:bold;position:static;border:0}
-  .lane h3{position:static}
-  .cell article{margin-top:10px}
-  article{break-inside:avoid;box-shadow:none;border:1px solid #8a9394}
-  h2,h3{break-after:avoid}
-}
-"""
 
-_SCRIPT = """
-const $=id=>document.getElementById(id);
-const board=document.querySelector('main'), search=document.querySelector('input'),
-      phase=$('phase'), state=$('state'), zoom=$('zoom'), timeline=$('timeline'),
-      matrix=$('matrix'), backlog=$('backlog'), prev=$('prev'), next=$('next'),
-      cards=[...board.querySelectorAll('article')], heads=[...matrix.querySelectorAll('h2')],
-      cells=[...matrix.querySelectorAll('.cell')];
-const seeds=new Set([...document.querySelectorAll('.intro a')].map(a=>a.hash.slice(1)));
-const related=new Set(seeds);
-for(const link of board.querySelectorAll('.links a')){
-  const from=link.closest('article').id, to=link.hash.slice(1);
-  if(seeds.has(from)) related.add(to);
-  if(seeds.has(to)) related.add(from);
-}
-$('focus-mode').disabled=!seeds.size;
-function toggle(id,action){
-  const button=$(id);
-  button.onclick=()=>{
-    const active=button.getAttribute('aria-pressed')!=='true';
-    button.setAttribute('aria-pressed',String(active));
-    action(active);
-  };
-}
-function navigation(){
-  const end=timeline.scrollWidth-timeline.clientWidth;
-  $('arrows').hidden=end<2;
-  timeline.classList.toggle('pannable',end>=2 || timeline.scrollHeight>timeline.clientHeight);
-  prev.disabled=timeline.scrollLeft<1;
-  next.disabled=timeline.scrollLeft>=end-1;
-}
-function move(direction){
-  const visible=heads.filter(h=>!h.hidden);
-  if(!visible.length) return;
-  const start=visible[0].getBoundingClientRect().left;
-  const offsets=visible.map(h=>h.getBoundingClientRect().left-start);
-  const distances=offsets.map(x=>(x-timeline.scrollLeft)*direction).filter(d=>d>1);
-  timeline.scrollLeft+=direction*Math.min(timeline.clientWidth*.9,...distances);
-}
-function resize(){
-  let scale=Number(zoom.value)/100;
-  if(zoom.value==='fit'){
-    board.style.setProperty('--scale',1);
-    scale=timeline.hidden ? 1 : Math.min(1,Math.max(1,timeline.clientWidth-2)/matrix.offsetWidth);
-  }
-  board.style.setProperty('--scale',scale);
-  navigation();
-}
-prev.onclick=()=>move(-1);
-next.onclick=()=>move(1);
-timeline.onscroll=navigation;
-window.onresize=zoom.onchange=resize;
-toggle('compact',active=>{
-  board.classList.toggle('compact',active);
-  resize();
-});
-board.addEventListener('click',e=>{
-  const button=e.target.closest('.peek');
-  if(!button) return;
-  const open=button.closest('article').classList.toggle('expanded');
-  button.setAttribute('aria-expanded',String(open));
-  button.textContent=open?'−':'+';
-  navigation();
-});
-// Each step uses the same width in every lane, with up to three rows per cell.
-function layout(){
-  const widths=new Map(), positions=new Map(), tracks=[];
-  for(const cell of cells){
-    const step=cell.dataset.step, total=cell.querySelectorAll('article:not([hidden])').length;
-    cell.hidden=!total;
-    widths.set(step,Math.max(widths.get(step)||0,Math.ceil(total/3)));
-  }
-  for(const head of heads){
-    const step=head.dataset.step, slots=widths.get(step);
-    head.hidden=!slots;
-    if(!slots) continue;
-    tracks.push('calc(var(--w) * '+slots+' + var(--gap) * '+(slots-1)+')');
-    positions.set(step,tracks.length);
-  }
-  for(const cell of cells){
-    if(cell.hidden) continue;
-    cell.style.gridColumn=positions.get(cell.dataset.step);
-    cell.style.setProperty('--slots',widths.get(cell.dataset.step));
-  }
-  matrix.style.setProperty('--tracks',tracks.join(' '));
-  timeline.hidden=!tracks.length;
-  for(const group of board.querySelectorAll('.lane,.pool')){
-    group.hidden=!group.querySelector('article:not([hidden])');
-  }
-  const pending=backlog.querySelectorAll('article:not([hidden])').length;
-  backlog.hidden=!pending;
-  $('pending').textContent=pending;
-}
-function filter(){
-  const q=search.value.trim().toLocaleLowerCase('en'), kinds=phase.value.split(' '),
-        hide=$('hide-resolved').getAttribute('aria-pressed')==='true',
-        focus=$('focus-mode').getAttribute('aria-pressed')==='true';
-  let visible=0;
-  for(const card of cards){
-    const {kind,state:status}=card.dataset;
-    const text=q ? card.closest('[data-lane]').dataset.lane+' '+card.textContent : '';
-    card.hidden=(phase.value && !kinds.includes(kind)) || (state.value && state.value!==status) ||
-        (hide && kind==='hotspot' && status==='resolved') || (focus && !related.has(card.id)) ||
-        (q && !text.toLocaleLowerCase('en').includes(q));
-    if(!card.hidden) visible++;
-  }
-  layout();
-  if(timeline.hidden && visible) backlog.open=true;
-  $('count').textContent='Showing '+visible+' of '+cards.length+(cards.length===1?' card':' cards');
-  $('reset').hidden=!q && !phase.value && !state.value && !hide && !focus;
-  $('empty').hidden=visible>0;
-  timeline.scrollLeft=timeline.scrollTop=0;
-  resize();
-}
-function clearFilters(){
-  search.value=phase.value=state.value='';
-  for(const id of ['hide-resolved','focus-mode']) $(id).setAttribute('aria-pressed','false');
-  filter();
-}
-toggle('hide-resolved',filter);
-toggle('focus-mode',filter);
-search.oninput=phase.onchange=state.onchange=filter;
-$('reset').onclick=clearFilters;
-document.addEventListener('click',e=>{
-  const link=e.target.closest('a[href^="#card-"]');
-  if(!link) return;
-  const target=$(link.hash.slice(1));
-  if(target.hidden) clearFilters();
-  if(backlog.contains(target)) backlog.open=true;
-});
-// Leave text selection, links, scrollbars and native touch scrolling alone.
-let drag;
-timeline.onpointerdown=e=>{
-  if(e.pointerType!=='mouse' || e.button!==0 || e.target.closest('article') ||
-     !timeline.classList.contains('pannable') || e.target===timeline) return;
-  timeline.setPointerCapture(e.pointerId);
-  timeline.classList.add('dragging');
-  drag={x:e.clientX+timeline.scrollLeft,y:e.clientY+timeline.scrollTop};
-};
-timeline.onpointermove=e=>{
-  if(!drag || !timeline.hasPointerCapture(e.pointerId)) return;
-  timeline.scrollLeft=drag.x-e.clientX;
-  timeline.scrollTop=drag.y-e.clientY;
-};
-timeline.onlostpointercapture=()=>{
-  drag=null;
-  timeline.classList.remove('dragging');
-};
-filter();
-"""
+
+def _icon(name):
+    return ('<svg class="icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" '
+            'stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">'
+            f'{_ICON_PATHS[name]}</svg>')
+
+
+def _button(key, icon, label, attrs="", text=""):
+    return (f'<button type="button" id="{key}" aria-label="{label}" title="{label}" {attrs}>'
+            f'{_icon(icon)}{text}</button>')
 
 
 def _legend():
@@ -336,135 +97,193 @@ def _legend():
                      f'<div><strong>{label}</strong><small>{hint}</small></div></li>')
     states = "".join(f'<li><span class="status {key}">{label}</span>'
                      f'<small>{_STATUS_GUIDE[key]}</small></li>' for key, label in STATUS.items())
-    return ('<details class="legend"><summary>Legend</summary>'
-            f'<h2>Card types and example IDs</h2><ul>{"".join(types)}</ul>'
-            f'<h2>Statuses</h2><ul class="states">{states}</ul></details>')
+    return (f'<details class="legend popover"><summary title="Legend">{_icon("help")}'
+            '<span class="sr-only">Legend</span></summary>'
+            f'<div class="flyout"><h2>Card types</h2><ul>{"".join(types)}</ul>'
+            '<p>A dashed border marks a card without a step, shown near a related timeline card.</p>'
+            f'<h2>Statuses</h2><ul class="states">{states}</ul>'
+            '<h2>Navigation</h2><p>Drag the board to pan. Hold Space to drag over cards. '
+            'Pinch or use Ctrl/⌘ + wheel to zoom. Press / to search, 1 to fit, 2 to fit selection, '
+            '0 to reset, F for Focus, and Esc to clear selection.</p></div></details>')
 
 
-def _focus(text, anchors, cards):
-    """Link whole IDs in the original text, escaping all other content."""
-    by_id = {card["id"]: card for card in cards}
-    parts = []
+def _focus(text, by_id):
+    """Render whole known IDs as links and keep their original wording."""
+    parts, focus_ids = [], []
     for token in re.split(r"([\w-]+)", text):
-        if token not in by_id:
+        card = by_id.get(token)
+        if card is None:
             parts.append(escape(token))
             continue
-        card = by_id[token]
+        focus_ids.append(token)
         label, color = KINDS[card["kind"]]
-        parts.append(f'<a href="#{anchors[token]}" style="background:{color}" '
+        parts.append(f'<a href="#card-{escape(token)}" style="--paper:{color}" '
                      f'title="{label} · {escape(card["text"])}">{escape(token)}</a>')
-    return "".join(parts)
+    return "".join(parts), list(dict.fromkeys(focus_ids))
 
 
-def _card(card, anchors, links):
-    kind, state, key = card["kind"], card["status"], card["id"]
+def _note(card, origin):
+    key, kind, status = (escape(card[field]) for field in ("id", "kind", "status"))
+    text = escape(card["text"])
     label, color = KINDS[kind]
-    extra = ""
-    if card.get("note") or card.get("source"):
-        extra = '<details><summary>Details</summary>'
-        if card.get("note"):
-            extra += f'<p>{escape(card["note"])}</p>'
-        if card.get("source"):
-            extra += f'<p>Source · {escape(card["source"])}</p>'
-        extra += '</details>'
-    if links:
-        extra += '<div class="links">' + "".join(links) + '</div>'
-    return f"""<article id="{anchors[key]}" tabindex="-1" data-kind="{escape(kind)}"
-      data-state="{escape(state)}" style="background:{color}">
-      <div class="type"><span>{label}</span> <b>{escape(key)}</b>
-        <button type="button" class="peek" aria-expanded="false" aria-label="Toggle details for {escape(key)}">+</button></div>
-      <h4>{escape(card["text"])}</h4>
-      <div class="meta"><span class="status {escape(state)}">{STATUS[state]}</span></div>
-      {extra}</article>"""
+    x, y = origin
+    return (f'<article class="note" id="card-{key}" data-id="{key}" data-kind="{kind}" '
+            f'data-state="{status}" data-x="{x}" data-y="{y}" '
+            f'style="--paper:{color};left:{x}px;top:{y}px">'
+            f'<button type="button" class="note-hit" aria-pressed="false" '
+            f'aria-label="{key} · {label} · {STATUS[status]} · {text}">'
+            f'<span class="note-id">{key}</span><span class="status {status}" title="{STATUS[status]}"></span>'
+            f'<span class="note-text">{text}</span>'
+            f'<span class="note-type">{label} · {STATUS[status]}</span></button></article>')
 
 
-def _layout(cards, anchors, links):
-    """Align the explicit steps across lanes. Keep unscheduled cards off the axis."""
-    lanes = defaultdict(lambda: defaultdict(list))
-    backlog = defaultdict(list)
-    steps = sorted({card["step"] for card in cards if "step" in card})
-    columns = {step: i for i, step in enumerate(steps, 1)}
-    order = {kind: i for i, kind in enumerate(KINDS)}
-    for card in cards:
-        lane = card.get("lane", "")
-        group = lanes[lane][card["step"]] if "step" in card else backlog[lane]
-        group.append(card)
-
-    def render_group(group):
-        return "".join(_card(card, anchors, links[card["id"]])
-                       for card in sorted(group, key=lambda c: order[c["kind"]]))
-
-    parts = [
-        f'<div id="timeline" tabindex="0" role="region" aria-label="Timeline"{"" if steps else " hidden"}>',
-        f'<div id="matrix" style="--tracks:repeat({max(1, len(steps))},var(--w))">',
-        '<div class="axis">',
-    ]
-    for step in steps:
-        parts.append(f'<h2 data-step="{step}">Step {step}</h2>')
+def _world(plan, cards):
+    timeline_end = plan.backlog_y if plan.backlog_y is not None else plan.height
+    parts = [f'<div id="timeline" aria-label="Timeline" style="height:{timeline_end}px"'
+             + ('' if plan.steps else ' hidden') + '>']
+    for step, x, width in plan.steps:
+        parts.append(f'<div class="step" data-step="{step}" data-x="{x}" data-width="{width}" '
+                     f'style="left:{x}px;width:{width}px"><h2>Step {step}</h2></div>')
+    for lane, y, height in plan.lanes:
+        parts.append(f'<section class="lane" data-lane="{escape(lane)}" data-y="{y}" data-height="{height}" '
+                     f'style="top:{y}px;height:{height}px"><h3>{escape(lane) or "Main flow"}</h3></section>')
     parts.append('</div>')
-    for lane, row in lanes.items():
-        parts.append(f'<section class="lane" data-lane="{escape(lane)}">'
-                     f'<h3>{escape(lane) or "Main flow"}</h3><div class="row">')
-        for step, group in sorted(row.items()):
-            parts.append(f'<div class="cell" data-step="{step}" style="grid-column:{columns[step]}">'
-                         f'{render_group(group)}</div>')
-        parts.append('</div></section>')
-    parts.append('</div></div>')
-    pending = sum(map(len, backlog.values()))
-    parts.append(f'<details id="backlog" open{"" if pending else " hidden"}>'
-                 f'<summary>Backlog <span><b id="pending">{pending}</b> · No step assigned</span></summary>')
-    for lane, group in backlog.items():
-        parts.append(f'<section class="pool" data-lane="{escape(lane)}">'
-                     f'<h3>{escape(lane) or "General"}</h3><div class="pile">{render_group(group)}</div></section>')
-    parts.append('</details>')
+    if plan.backlog_y is not None:
+        parts.append(f'<div id="backlog" aria-label="Backlog" style="top:{plan.backlog_y}px">'
+                     '<h2>Backlog <span>No step assigned</span></h2></div>')
+        for lane, x, y, width, height in plan.groups:
+            parts.append(f'<section class="pool" style="left:{x}px;top:{y}px;'
+                         f'width:{width}px;height:{height}px">'
+                         f'<h3>{escape(lane) or "General"}</h3></section>')
+    parts.append('<svg id="connections" role="presentation" aria-hidden="true"></svg>')
+    parts.extend(_note(card, plan.positions[card["id"]]) for card in cards)
     return "".join(parts)
+
+
+def _toolbar(model, show_backlog):
+    title = escape(model["title"])
+    stage = STAGES[model["stage"]][0]
+    stage_view = STAGES[model["stage"]][1]
+    tabs = []
+    for key, name in VIEWS.items():
+        current = (' class="current-stage" title="Current workshop stage"'
+                   ' aria-label="' + name + ' (current workshop stage)"') if key == stage_view else ""
+        pressed = "true" if key == "overview" else "false"
+        tabs.append(f'<button type="button" data-board-view="{key}" aria-pressed="{pressed}"'
+                    f'{current}>{name}</button>')
+    kinds = "".join(f'<option value="{kind}">{name}</option>' for kind, (name, _) in KINDS.items())
+    states = "".join(f'<option value="{state}">{name}</option>' for state, name in STATUS.items())
+    return f"""<header class="topbar">
+<div class="workshop panel">
+<h1 class="workshop-title" title="{title}">{title}</h1>
+<p class="workshop-stage">{stage}</p>
+</div>
+<nav class="toolbar panel" aria-label="Board tools">
+<form id="search-form" role="search">
+{_icon("search")}<input id="search" type="search" placeholder="Find a card…" autocomplete="off" aria-label="Search the board">
+<button type="submit" class="search-next" aria-label="Next search result" title="Next search result">{_icon("right")}</button>
+</form>
+<details class="filters popover"><summary title="Filters" aria-label="Filters">{_icon("filters")}<span>Filters</span><b id="filter-badge" aria-hidden="true" hidden></b></summary>
+<div class="flyout">
+<div class="filter-results">
+<output id="filter-count" aria-live="polite"></output>
+<div class="filter-jumps">
+<button id="fit-filter-timeline" type="button" disabled></button>
+<button id="fit-filter-backlog" type="button" disabled></button>
+</div></div>
+<label>Card type<select id="kind"><option value="">All types</option>{kinds}</select></label>
+<label>Card status<select id="state"><option value="">All statuses</option>{states}</select></label>
+<label class="checkbox"><input id="hide-resolved" type="checkbox"> Hide resolved Hot Spots</label>
+<label class="checkbox" id="backlog-filter"{'' if show_backlog else ' hidden'}><input id="toggle-backlog" type="checkbox"> Collapse Backlog</label>
+<button id="reset" type="button">Clear filters</button>
+</div></details>
+{_button("focus-mode", "focus", "Focus mode", 'aria-pressed="false"', '<span>Focus</span>')}
+<label class="connection-control" title="Connections">
+{_icon("links")}<select id="connection-mode" aria-label="Connections"><option value="off">Off</option>
+<option value="selection" selected>Selection</option><option value="all">All</option></select>
+</label>
+{_legend()}
+</nav>
+<nav class="board-tabs panel" aria-label="Workshop views">{''.join(tabs)}</nav>
+</header>"""
+
+
+def _navigation(show_minimap, show_backlog):
+    return f"""<nav class="navigation" aria-label="Board navigation">
+<details class="minimap panel"{' open' if show_minimap else ''}>
+<summary title="Map">{_icon("map")}<span>Map</span>{_icon("chevron")}</summary>
+<svg id="minimap" tabindex="0" role="group" aria-label="Board minimap"></svg>
+</details>
+<div class="panel zoom-controls">
+{_button("previous-step", "left", "Previous step")}
+{_button("next-step", "right", "Next step")}
+{_button("go-backlog", "backlog", "Go to Backlog", "" if show_backlog else "hidden")}
+{_button("zoom-out", "minus", "Zoom out")}
+<output id="zoom-level" aria-label="Zoom level">100%</output>
+{_button("zoom-in", "plus", "Zoom in")}
+{_button("fit-board", "fit", "Fit to screen")}
+{_button("reset-view", "reset", "Reset view")}
+</div></nav>"""
 
 
 def render(model: dict) -> str:
     """Return a self-contained HTML page for a validated v1 board."""
     cards = model["cards"]
-    anchors = {card["id"]: f"card-{i}" for i, card in enumerate(cards)}
-    links = defaultdict(list)
-    for link in model["links"]:
-        target = link["to"]
-        links[link["from"]].append(
-            f'<a href="#{anchors[target]}">{escape(link["label"])} → <b>{escape(target)}</b>'
-            f' · {STATUS[link["status"]]}</a>')
-    phases = "".join(f'<option value="{kinds}">{name}</option>' for name, kinds in STAGES.values())
-    states = "".join(f'<option value="{key}">{name}</option>' for key, name in STATUS.items())
-    title = escape(model["title"])
-    intro = ""
-    if model.get("focus"):
-        intro = f'<p><b>Focus</b>{_focus(model["focus"], anchors, cards)}</p>'
-    if model.get("next"):
-        intro += f'<p><b>Next step</b>{escape(model["next"])}</p>'
-    paused = "".join(f'<p><b>{STAGES[stage][0]}</b> · {escape(note)}</p>'
-                     for stage, note in model.get("paused", {}).items())
-    if paused:
-        paused = f'<details><summary>Paused stages</summary>{paused}</details>'
+    views = stage_layouts(cards, model["links"])
+    plan = views["overview"]
+    focus, focus_ids = _focus(model.get("focus", ""), {card["id"]: card for card in cards})
+    context = ""
+    if focus or model.get("next"):
+        next_step = escape(model.get("next", ""))
+        jump = _button("go-focus", "focus", "Go to Focus", "", "<span>Go to Focus</span>") if focus_ids else ""
+        context = f"""<details class="panel popover" id="context-panel">
+<summary>{_icon("focus")}<span>Workshop focus</span>{_icon("chevron")}</summary>
+<div class="flyout">
+{'<h2>Focus</h2><p class="focus-text">' + focus + '</p>' if focus else ''}
+{'<h2>Next step</h2><p>' + next_step + '</p>' if next_step else ''}
+{jump}</div></details>"""
+    payload = json.dumps({"cards": cards, "links": model["links"], "focusIds": focus_ids,
+                          "kinds": KINDS, "statuses": STATUS, "viewNames": VIEWS,
+                          "views": {key: asdict(value) for key, value in views.items()}})
+    # The payload is inert and '<' cannot begin a closing script tag in raw text.
+    payload = payload.replace("<", r"\u003c")
+    script = "\n".join((_ASSETS / asset).read_text(encoding="utf-8")
+                       for asset in ("views.js", "viewport.js", "connections.js", "selection.js", "controls.js"))
+    style = (_ASSETS / "board.css").read_text(encoding="utf-8")
+    digest = b64encode(sha256(script.encode()).digest()).decode()
     empty = "No cards match these filters." if cards else "This board is empty."
-    digest = b64encode(sha256(_SCRIPT.encode()).digest()).decode()
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{digest}';
  style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>{title}</title><style>{_STYLE}</style></head>
-<body><header><p>{STAGES[model["stage"]][0]}</p><h1>{title}</h1><div class="intro">{intro}</div>{paused}{_legend()}</header>
-<nav aria-label="Board filters">
-<input type="search" placeholder="Search the board…" aria-label="Search the board">
-<select id="phase" aria-label="Stage view"><option value="">Entire board</option>{phases}</select>
-<select id="state" aria-label="Card status"><option value="">All statuses</option>{states}</select>
-<button id="hide-resolved" aria-pressed="false">Hide resolved Hot Spots</button>
-<button id="focus-mode" aria-pressed="false" title="Focus cards and their direct links">Focus + linked</button>
-<button id="reset" hidden>Clear filters</button>
-<div class="tools"><button id="compact" aria-pressed="false">Compact</button>
-<label>Zoom <select id="zoom">
-<option value="25">25%</option><option value="50">50%</option><option value="75">75%</option>
-<option value="100" selected>100%</option><option value="125">125%</option><option value="150">150%</option>
-<option value="fit">Fit</option></select></label></div></nav>
-<main><div class="board-info"><output id="count" aria-live="polite"></output>
-<div class="arrows" id="arrows" hidden><button id="prev" aria-label="Previous step">←</button>
-<button id="next" aria-label="Next step">→</button></div></div>
-{_layout(cards, anchors, links)}<p id="empty"{' hidden' if cards else ''}>{empty}</p></main>
-<script>{_SCRIPT}</script></body></html>"""
+<title>{escape(model["title"])}</title><style>{style}</style></head>
+<body>
+{_toolbar(model, plan.backlog_y is not None)}
+<header class="print-heading"><h1>{escape(model["title"])}</h1><p>{STAGES[model["stage"]][0]}</p></header>
+<main id="viewport" tabindex="0" aria-label="EventStorming board">
+<div id="world" data-board-view="overview" data-width="{plan.width}" data-height="{plan.height}" style="width:{plan.width}px;
+ height:{plan.height}px;--note-width:{CARD_W}px;--note-height:{CARD_H}px">
+{_world(plan, cards)}
+</div><div id="board-guide" aria-hidden="true"></div></main>
+<div id="empty" class="panel empty"{' hidden' if cards else ''}><p>{empty}</p></div>
+{context}
+<div class="board-status"><output id="count" aria-live="polite"></output>
+<button id="toggle-unassigned" class="panel" type="button" aria-expanded="false" hidden>
+{_icon("backlog")}<span>Unassigned</span>{_icon("chevron")}</button></div>
+{_navigation(len(cards) >= 60, plan.backlog_y is not None)}
+<aside id="inspector" class="panel" aria-labelledby="inspector-title" hidden>
+<header class="inspector-header"><h2 id="inspector-title">Card details</h2>
+{_button("close-inspector", "close", "Close details")}</header>
+<div id="inspector-body"></div>
+<footer><label id="card-link-fallback" hidden>Copy this card link
+<input id="card-link-address" type="text" readonly></label>
+<div class="inspector-actions">
+<label id="show-in-control" hidden><span class="sr-only">Show in view</span>
+<select id="show-in-view"></select></label>
+{_button("copy-card-link", "links", "Copy link", "", "<span>Copy link</span>")}
+{_button("fit-selection", "fit", "Fit selection", "", "<span>Fit selection</span>")}
+</div><span id="card-link-status" class="sr-only" role="status"></span></footer>
+</aside>
+<script id="board-data" type="application/json">{payload}</script>
+<script>{script}</script></body></html>"""
