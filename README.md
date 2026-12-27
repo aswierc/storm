@@ -42,13 +42,13 @@ The same command is available through each installed skill's `scripts/workshop.p
 
 ## Explore the board
 
-Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture uses an explicit timeline. Design groups commands, outcomes, and invariants around aggregate boundaries. Context groups definitions by their established context.
+Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture preserves the discovery timeline, including historical examples and their refinements. Design groups commands, outcomes, and invariants around aggregate boundaries. Context groups definitions by their established context.
 
 In **Process**, choose a perspective.
 
 - **All processes** places each scenario in its own frame. Open a frame to isolate its geometry and read the preconditions and outcome.
-- **Scenario** shows the recorded occurrences and links in one case. A repeated action shares its card definition and has a distinct position and example.
-- **Process Model** shows definitions and recorded general dependencies. Explore **Used in** to find concrete examples.
+- **Scenario** shows the recorded occurrences and local connections in one case. A repeated action shares its card definition and has a distinct position and example.
+- **Process Model** in v2 workshops with scenarios shows each definition participating in confirmed general process relationships once. Explore **Used in** to find concrete examples, and use the audit to review incomplete definitions. See the [projection rules](docs/model.md#process-model-projection).
 
 Select a card to inspect its definition, examples, dependencies, and refinements. Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append the fragment, such as `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
 

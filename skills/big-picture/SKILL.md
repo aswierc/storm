@@ -22,7 +22,7 @@ Follow the [workshop guide](references/workshop.md). Use stage `big-picture`. St
 2. Trace one case. Assign known `step` values and share a step for concurrent events. Leave uncertain order unset. Use `lane` for presentation. In v2, record examples and their local placement as occurrences in an explicit Big Picture scenario.
 3. Link a Hot Spot to each gap, conflict or pain point. Ask one question about the most important gap, then wait.
 4. Flag possible pivotal events in `note` when goals, ownership or language shift. Explore what changes.
-5. Replay forward, then work backward from one outcome. Save the selected slice and its IDs in `focus`. Inspect existing refinements and scenarios when available. Set `bigPicture: true` on a later-stage definition when participants want it on this timeline.
+5. Replay forward, then work backward from one outcome. Save the selected slice and its IDs in `focus`. When a scenario develops an earlier example, keep the example with its original placement and status. Use a refinement to trace it to the scenario, shared definitions, or specific occurrences. Set `bigPicture: true` on a later-stage definition when participants want it on this timeline.
 
 ## Examples
 

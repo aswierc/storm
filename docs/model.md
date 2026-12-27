@@ -43,6 +43,18 @@ The demo uses `E8` for “Transaction amount assigned” in both Partial payment
 
 To remove an occurrence, remove or explicitly revise connections and refinements that refer to its ID. To remove a shared card, first inspect its uses and explicitly revise every dependent reference. The validator reports dangling references.
 
+## Process Model projection
+
+Big Picture keeps the historical sequence and examples with their recorded steps and lanes. Refinements connect that history to more detailed definitions and scenarios. Each scenario shows its own occurrences, examples, and local connections. Several occurrences can refer to the same shared card, including within a single scenario.
+
+In v2 workshops with scenarios, Process Model selects actors, commands, events, policies, read models, and external systems from confirmed general process links between current definitions. Each eligible definition appears once. A link qualifies its endpoints when it records `initiates`, `produces`, `triggers`, or `informs`. For older links where `relation` is omitted, recognized pairs such as command → event can establish the flow. Confirmed ordering and reference links can appear between definitions that already qualify. Process Model membership comes only from the general process links. Historical steps, lanes, discovery stage, occurrences, refinements, and supporting associations retain their separate uses.
+
+Record a relationship that applies across cases as a confirmed link between definitions. Put any condition in its `label`. A local connection records what happened in a particular variant. A refinement records how an example or broader outcome is represented in greater detail. The renderer uses the authored general links for Process Model and the authored local connections for scenarios.
+
+Keep historical examples and their refinements in the source model, including their original statuses. When a historical card has its own confirmed general process link, it also appears in Process Model. Otherwise, use search or the Big Picture timeline to revisit the example. Directly attached requirements and Hot Spots with confirmed links to the displayed process are available through the backlog, on the canvas, or in the inspector, according to their type and status. Review unplaced or incomplete process definitions with `--audit-process`.
+
+Version 1 and version 2 without scenarios use the legacy Process view. This includes workshops with only a technical migration to v2.
+
 ## Check, inspect and compare
 
 From a repository checkout run the CLI with the path to your workshop model.

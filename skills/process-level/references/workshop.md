@@ -49,10 +49,12 @@ Use unique IDs matching `[A-Za-z][A-Za-z0-9_-]*`. Keep existing IDs. Suggested n
 
 Valid stages are `domain-discovery`, `big-picture`, `process-level`, `design-level`, and `context-mapping`. Use `confirmed` for evidence, `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers, and `superseded` for replacements.
 
-Known link relations are `initiates`, `produces`, `triggers`, `informs`, `precedes`, `constrains`, and `concerns`. A step starts at 1 and records known sequence within its scope. A lane describes placement. A scenario describes a business case.
+Known link relations are `initiates`, `produces`, `triggers`, `informs`, `precedes`, `constrains`, and `concerns`. A step starts at 1 and records known sequence within its scope. A lane describes placement. A scenario describes a business case. Put conditions for general relationships in the definition link's `label`. Keep variant-specific relationships in the scenario's connections.
 
 Use `--impact <card-id>` before changes to a shared definition or its dependencies. Check dependent scenarios with the participant before confirming the revised meaning.
 
 ## Read the board
 
 Open `board.html` from disk. Drag to pan, pinch to zoom, and select cards for details. Use **Workshop focus** to resume. In **Process**, choose **All processes**, an individual scenario, or **Process Model**. Follow **Used in** and refinement links from the inspector to compare details. Use **Show in** to switch views and **Copy link** to share a precise position in a local copy. Refresh after regenerating.
+
+Keep historical examples, steps, and lanes in Big Picture. Use a refinement to trace an example to the detailed scenario and its occurrences. Each occurrence refers to a shared definition and carries its own local example. In v2 with scenarios, Process Model shows definitions that participate in confirmed general process links. A historical card qualifies through its own general process link, and its status follows the workshop evidence. Review gaps with `--audit-process`.
