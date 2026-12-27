@@ -17,6 +17,10 @@ After changes run `python3 <skill-dir>/scripts/workshop.py <model.json>` (Python
 
 On pause, export or completion, give decisions, open issues, resume point and files. End the turn there. Without storage, say so, track changes in chat and return full JSON at handoff.
 
+## Read the board
+
+Open `board.html` directly from disk. Drag the background to pan, pinch to zoom, and select cards for details and connections. Use **Workshop focus** to jump to relevant IDs. Switch among the stage views using the top navigation. Use **Show in** to find the same card in another view and **Copy link** to return to its location. In **Overview**, cards without an explicit step stay in **Backlog**. In **Big Picture** and **Process**, some appear near related timeline cards with dashed borders. Refresh the board after each update to see new cards. View settings are kept separately when browser storage is available.
+
 ## Model v1
 
 Format example only. Never import sample facts.
@@ -35,7 +39,7 @@ Format example only. Never import sample facts.
 
 - Stages — `domain-discovery`, `big-picture`, `process-level`, `design-level`, `context-mapping`.
 - Cards require `id` (stable, unique, `[A-Za-z][A-Za-z0-9_-]*`), `kind`, `text`, `status`. Optional fields are `source`, `note`, `lane` and `step` (positive integer for known order).
-- Reuse the same `lane` name across a scenario. Each swimlane shares the same step columns. Omit `step` when order is unknown. Those cards appear in the Backlog.
+- Reuse the same `lane` name across a scenario. Each swimlane shares the same step columns. Omit `step` when order is unknown. Those cards appear in the Overview Backlog.
 - Use these ID prefixes for new cards. Keep existing IDs. E `event`, H `hotspot`, R `requirement`, T `term`, A `actor`, C `command`, P `policy`, V `read-model`, X `external`, G `aggregate`, I `invariant`, B `context`, D `decision`.
 - Links require existing IDs, a precise label and independent status as shown. Avoid duplicates. Sequence alone never proves causation.
 - Use `confirmed` for evidence (cite a brief non-sensitive source on cards), `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers (explain in `note`), `superseded` for replacements (link both cards). Silence never confirms a proposal.

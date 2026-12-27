@@ -18,13 +18,25 @@ Start at any stage. Reuse the same `model.json` when switching skills.
 
 ## Board
 
-Swimlanes share a timeline. Cards without a step appear in **Backlog**. Try **Compact** and **Zoom → Fit** for an overview. Use **+** to expand a card.
+Open `board.html` directly from disk. The board is read-only and works offline. Regenerate existing v1 workshops with the same command and refresh the browser.
 
-Click an ID in **Focus** to jump to its card. For example, **H1** is a Hot Spot, a question or conflict to resolve. Expand **Legend** for colors and statuses.
+- Switch between **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context** in the top navigation. Each view arranges the same model for a different workshop task and remembers its own camera.
+- Drag empty space to pan, or hold **Space** and drag over a card. Scroll with two fingers to pan. Pinch or use **Ctrl/⌘ + wheel** to zoom around the pointer.
+- Select a card for its full text, source, notes and incoming and outgoing connections. Select a connected ID to jump to that card. Use **Connections** to switch between selection, all and off. Use **Show in** to open the same card in another view, and **Copy link** to share its current location. For local files, recipients can append the fragment (such as `#process/card-E1`) to their own copy’s address.
+- Use **Filters** by card type, status or resolved Hot Spots. Search by card ID or text. Press Enter to cycle through matches, including cards in Overview. Filters preserve card positions. Select the **Timeline** or **Backlog** result count to fit those cards on screen.
+- Expand **Workshop focus** to read the next question or jump to its linked cards. Use **Focus** to emphasize the current topic and its direct connections.
+- The board automatically shows less text as you zoom out. On large boards, click the map to jump to an area.
 
-- **E** Domain Event · **H** Hot Spot · **R** Requirement · **T** Term
-- **A** Actor · **C** Command · **P** Policy · **V** Read Model · **X** External System
-- **G** Aggregate · **I** Invariant · **B** Bounded Context · **D** Decision
+| Key | Action |
+| --- | --- |
+| `+` / `−` | Zoom |
+| `1` / `2` / `0` | Fit board / fit selection / reset view |
+| `/` | Search |
+| `Enter` / `Shift + Enter` | Next / previous search result |
+| `F` | Toggle Focus |
+| `Esc` | Clear selection |
+
+Swimlanes share a timeline based on explicit steps. The layout places directly linked cards near one another within the same step and lane where space permits. In Overview, cards without a step stay in grouped **Backlog** space. Big Picture and Process place explicitly linked cards near timeline anchors and mark these cards with dashed borders. Discovery uses thematic frames and Context maps explicit links between bounded contexts. View preferences can be restored after refresh when the browser permits storage for local files.
 
 ## Try the [sample](examples/term-deposit.json)
 
@@ -40,3 +52,25 @@ python3 skills/domain-discovery/scripts/workshop.py architecture/term-deposit/mo
 Open `architecture/term-deposit/board.html`, click **H1** and try this prompt.
 
 > $design-level Resume architecture/term-deposit/model.json at H1. What if the holder requests a payout as renewal begins?
+
+## Design Level
+
+Generate the [fictional card settlement example](examples/card-settlement.json) in a workshop folder using `skills/design-level/scripts/workshop.py`. Open the generated `board.html` at `#design`.
+
+Design arranges command inputs, business rules and invariants, aggregate cards, and output events from left to right. A command and outcome share a row when a directional link connects them. Storm uses the card types and endpoints of recorded links and displays their labels as written. For example, command → aggregate places an input, aggregate → event places an output, and event → policy → command can place a policy between aggregates. A requirement linked from a command or aggregate can appear as a business rule.
+
+Before aggregates are known, Design groups commands with their linked rules and outcomes. Shared cards appear once. Expand **Unassigned** from the navigation controls to inspect material without a clear placement. Aggregate frames show responsibility boundaries. Use **Context** for bounded contexts.
+
+## Develop
+
+Edit the shared board files in `skills/big-picture/` and synchronize the other standalone skills before testing.
+
+```sh
+python3 tools/sync_board.py
+python3 -B -m unittest discover -s tests -v
+```
+
+To exercise the generated board in a browser, make Playwright and its Chromium
+browser available in your development environment, then run
+`node tests/board_browser.cjs`. Set `STORM_TEST_BROWSER` to use an existing
+Chromium executable. The check opens a temporary workshop offline.
