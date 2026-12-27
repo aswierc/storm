@@ -240,28 +240,28 @@ a { color: var(--accent); }
   border-left: 4px solid #a87c23;
 }
 #world[data-board-view="design"] .design-rule .note-hit { background: #f8efd2; }
-#viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] .note-hit {
+#viewport:is([data-detail="text"], [data-detail="rich"]) #world:is([data-board-view="design"], [data-board-view="process"]) .note-hit {
   padding: 7px 9px;
   overflow: hidden;
   align-content: stretch;
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
-#viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] .note-text {
+#viewport:is([data-detail="text"], [data-detail="rich"]) #world:is([data-board-view="design"], [data-board-view="process"]) .note-text {
   font-size: 13px;
   line-height: 1.2;
   margin-top: 3px;
-  -webkit-line-clamp: var(--design-lines, 4);
+  -webkit-line-clamp: var(--note-lines, 4);
   align-self: start;
 }
-#viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] .note-type {
+#viewport:is([data-detail="text"], [data-detail="rich"]) #world:is([data-board-view="design"], [data-board-view="process"]) .note-type {
   display: block;
   align-self: end;
   font-size: 10px;
   margin-top: 3px;
   opacity: .88;
 }
-#viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] .note-id { font-size: 11px; }
-#viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] .note-hit .status { top: 6px; }
+#viewport:is([data-detail="text"], [data-detail="rich"]) #world:is([data-board-view="design"], [data-board-view="process"]) .note-id { font-size: 11px; }
+#viewport:is([data-detail="text"], [data-detail="rich"]) #world:is([data-board-view="design"], [data-board-view="process"]) .note-hit .status { top: 6px; }
 #viewport:is([data-detail="text"], [data-detail="rich"]) #world[data-board-view="design"] [data-kind="aggregate"] .note-text {
   font-size: 17px;
   font-weight: 720;
@@ -279,6 +279,42 @@ a { color: var(--accent); }
   display: block;
   font-size: 40px;
 }
+
+.actor-icon, .process-legend { display: none; }
+body:has(#world[data-board-view="process"]) .process-legend { display: block; }
+body:has(#world[data-board-view="process"]) .timeline-legend { display: none; }
+#world[data-board-view="process"] .stage-frame {
+  background: #edf4ef66;
+  border-color: #bfcfc4;
+}
+#world[data-board-view="process"] .resolved-pool {
+  background: #eef4ed55;
+}
+#world[data-board-view="process"] .note[data-kind="hotspot"] .note-hit {
+  background: color-mix(in srgb, var(--paper), white 44%);
+  border-inline-start: 3px solid #bc486a;
+}
+#world[data-board-view="process"] .note[data-kind="hotspot"][data-state="resolved"] .note-hit {
+  background: #f2eeee;
+  border-inline-start-color: #8e7c84;
+}
+#viewport:not([data-detail="map"]) #world[data-board-view="process"] .actor-icon {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ffffff60;
+  color: #574d21;
+}
+#world[data-board-view="process"] .actor-icon .icon { width: 14px; height: 14px; }
+#viewport[data-detail="ids"] #world[data-board-view="process"] .note-id { font-size: 28px; }
+#viewport[data-detail="ids"] #world[data-board-view="process"] .actor-icon { visibility: hidden; }
+#world[data-board-view="process"] .note.outside-focus .actor-icon { visibility: hidden; }
+
 #toggle-unassigned {
   display: inline-flex;
   align-items: center;
@@ -295,6 +331,12 @@ a { color: var(--accent); }
 #connections { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .connection { stroke: #287068; stroke-width: 1.65; fill: none; }
 .connection-unconfirmed { stroke-dasharray: 6 4; }
+#world[data-board-view="process"] .connection { stroke-width: 1.8; stroke-linejoin: round; }
+#world[data-board-view="process"] .process-connection-reference { stroke: #596970; stroke-dasharray: 2 4; }
+#world[data-board-view="process"] .connection[data-flow-kind="precedes"] { stroke-dasharray: 8 4 2 4; }
+#world[data-board-view="process"] .process-connection-proposed { stroke: #705a85; }
+#world[data-board-view="process"] .process-connection-disputed { stroke: #a04155; stroke-dasharray: 4 3; }
+#world[data-board-view="process"] .connection-muted { opacity: .24; }
 .connection-label {
   fill: #204740;
   stroke: var(--board);

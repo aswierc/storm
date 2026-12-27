@@ -32,8 +32,11 @@
   let results = [];
   let resultIndex = -1;
   let backlogCollapsed = false;
+  let hideResolvedElsewhere = false;
+  let sharedRelationMode = relationMode.value;
   let timelineIds = [];
   let backlogIds = [];
+  let matchingBacklogIds = [];
 
   function storage(action, fallback) {
     try {
@@ -45,7 +48,7 @@
 
   function saveSettings() {
     storage(() => localStorage.setItem(settingsKey, JSON.stringify({
-      relationMode: relationMode.value,
+      relationMode: sharedRelationMode,
       minimap: document.querySelector(".minimap").open,
       backlogCollapsed,
     })));
@@ -61,13 +64,19 @@
     return views.current() === "design";
   }
 
-  function isCollapsed() {
-    return isDesign() ? views.unassignedCollapsed() : backlogCollapsed;
+  function isProcess() {
+    return views.current() === "process";
   }
 
-  function expandBacklog() {
-    if (isDesign()) views.setUnassignedCollapsed(false);
-    else setBacklogCollapsed(false);
+  function isCollapsed() {
+    if (isDesign()) return views.unassignedCollapsed();
+    return isProcess() ? views.processBacklogCollapsed() : backlogCollapsed;
+  }
+
+  function toggleBacklog(collapsed) {
+    if (isDesign()) views.setUnassignedCollapsed(collapsed);
+    else if (isProcess()) views.setProcessBacklogCollapsed(collapsed);
+    else setBacklogCollapsed(collapsed);
   }
 
   function applyFilters() {
@@ -76,24 +85,28 @@
     const members = views.membership();
     const parked = views.backlog();
     const design = isDesign();
+    const process = isProcess();
+    const resolved = views.processResolved();
+    const sectionToggle = design || process;
     const collapsed = isCollapsed();
     const parkedLabel = design ? "Unassigned" : "Backlog";
     const exact = query && (byId.has(query) ? query : cards.find(card => card.id.toLocaleLowerCase("en") === folded)?.id);
     const visible = new Set();
     timelineIds = [];
     backlogIds = [];
-    let hasBacklogMatches = false;
+    matchingBacklogIds = [];
     results = [];
     let hasOutsideResults = false;
     resultIndex = -1;
     searchForm.classList.toggle("searching", Boolean(query));
     for (const card of cards) {
       const matchesFilters = (!kind.value || kind.value === card.kind)
-        && (!state.value || state.value === card.status)
-        && (!hideResolved.checked || !(card.kind === "hotspot" && card.status === "resolved"));
+        && (!state.value || state.value === card.status);
       const matchesSearch = !query || (exact ? exact === card.id : corpus.get(card.id).includes(folded));
       const inBacklog = parked.has(card.id);
-      const matches = matchesFilters && matchesSearch;
+      const historical = card.kind === "hotspot" && card.status === "resolved";
+      const hiddenResolved = hideResolved.checked && historical && !(process && query && resolved.has(card.id));
+      const matches = matchesFilters && matchesSearch && !hiddenResolved;
       if (!members.has(card.id)) {
         notes.get(card.id).hidden = true;
         if (query && matches) {
@@ -103,51 +116,57 @@
         continue;
       }
       const forced = revealed.has(card.id) || focused.has(card.id);
-      if (inBacklog && (matches || forced)) hasBacklogMatches = true;
-      const hiddenByDesignCollapse = design && collapsed && inBacklog;
-      const shown = !hiddenByDesignCollapse && (forced ||
+      if (inBacklog && (matches || forced)) matchingBacklogIds.push(card.id);
+      const hiddenBySectionCollapse = sectionToggle && collapsed && inBacklog;
+      const shown = !hiddenBySectionCollapse && (forced ||
         (matches && (!collapsed || !inBacklog || exact === card.id)));
       notes.get(card.id).hidden = !shown;
       if (shown) {
         visible.add(card.id);
         (inBacklog ? backlogIds : timelineIds).push(card.id);
       }
-      if (query && matchesSearch && (shown || (design && inBacklog && matches))) results.push(card.id);
+      if (query && matchesSearch && (shown || (sectionToggle && inBacklog && matches))) results.push(card.id);
     }
     const selected = selection.getSelected();
     if (selected && !visible.has(selected)) selection.clearSelection();
+    if (process) backlogToggle.checked = collapsed;
+    const shelvesShrank = process && views.updateProcessShelves([...resolved].some(id => visible.has(id)));
     camera.setVisible(visible);
+    if (shelvesShrank) camera.fitIfOffscreen();
     connections.setVisible(visible);
     const count = find("count");
     count.textContent = focused.size ? `${[...focused].filter(id => visible.has(id)).length} in focus · ${members.size} cards`
       : `${visible.size} / ${members.size} cards`;
     const empty = find("empty");
     empty.hidden = visible.size > 0;
-    const activeFilters = query || kind.value || state.value || hideResolved.checked;
+    const activeFilters = query || kind.value || state.value || (!process && hideResolved.checked);
     if (query && !visible.size && hasOutsideResults) {
       empty.firstElementChild.textContent = "Matches in Overview. Press Enter to open one.";
-    } else if (design && collapsed && !visible.size && results.length) {
-      empty.firstElementChild.textContent = "Matches in Unassigned. Press Enter to open one.";
+    } else if (sectionToggle && collapsed && !visible.size && results.length) {
+      empty.firstElementChild.textContent = `Matches in ${parkedLabel}. Press Enter to open one.`;
     } else if (!members.size) {
       empty.firstElementChild.textContent = views.current() === "context"
         ? "Add a bounded context to map its connections here."
         : "This view has no cards yet.";
+    } else if (process && members.size === resolved.size && hideResolved.checked && !activeFilters) {
+      empty.firstElementChild.textContent = "Only resolved Hot Spots are available. Show them in Filters.";
     } else {
       empty.firstElementChild.textContent = collapsed && !activeFilters
         ? parkedLabel + " is collapsed." : "No cards match these filters.";
     }
     filterCount.textContent = `${visible.size} of ${members.size} cards shown`;
     filterBadge.textContent = String(visible.size);
-    filterBadge.hidden = !(activeFilters || (!design && collapsed && parked.size));
-    timelineResults.textContent = `${views.hasTimeline() ? "Timeline" : "Board"} ${timelineIds.length}`;
+    filterBadge.hidden = !(activeFilters || (!sectionToggle && collapsed && parked.size));
+    timelineResults.textContent = `${process ? "Flow" : views.hasTimeline() ? "Timeline" : "Board"} ${timelineIds.length}`;
     timelineResults.disabled = !timelineIds.length;
-    backlogResults.textContent = `${parkedLabel} ${backlogIds.length}`;
-    backlogResults.disabled = !backlogIds.length;
-    goBacklog.disabled = !hasBacklogMatches;
+    const backlogMatches = process ? matchingBacklogIds.length : backlogIds.length;
+    backlogResults.textContent = `${parkedLabel} ${backlogMatches}`;
+    backlogResults.disabled = !backlogMatches;
+    goBacklog.disabled = !matchingBacklogIds.length;
     goBacklog.hidden = find("backlog-filter").hidden = design || !parked.size;
-    toggleUnassigned.hidden = !design || !parked.size;
+    toggleUnassigned.hidden = !sectionToggle || !parked.size;
     toggleUnassigned.setAttribute("aria-expanded", String(!collapsed));
-    toggleUnassigned.querySelector("span").textContent = "Unassigned " + parked.size;
+    toggleUnassigned.querySelector("span").textContent = parkedLabel + " " + parked.size;
   }
 
   function filtersChanged() {
@@ -167,7 +186,7 @@
   const settings = storage(() => JSON.parse(localStorage.getItem(settingsKey)), null);
   if (settings) {
     if (["off", "selection", "all"].includes(settings.relationMode)) {
-      relationMode.value = settings.relationMode;
+      sharedRelationMode = relationMode.value = settings.relationMode;
       relationMode.dispatchEvent(new Event("change"));
     }
     if (typeof settings.minimap === "boolean") document.querySelector(".minimap").open = settings.minimap;
@@ -185,17 +204,31 @@
     }
   });
   search.addEventListener("input", filtersChanged);
-  [kind, state, hideResolved].forEach(field => field.addEventListener("change", filtersChanged));
+  [kind, state].forEach(field => field.addEventListener("change", filtersChanged));
+  hideResolved.addEventListener("change", () => {
+    if (isProcess()) views.setProcessResolvedHidden(hideResolved.checked);
+    else hideResolvedElsewhere = hideResolved.checked;
+    filtersChanged();
+  });
   reset.addEventListener("click", () => {
     search.value = kind.value = state.value = "";
-    hideResolved.checked = false;
-    if (!isDesign() && backlogCollapsed) {
-      setBacklogCollapsed(false);
+    if (isProcess()) {
+      hideResolved.checked = true;
+      views.setProcessResolvedHidden(true);
+      toggleBacklog(false);
+    } else {
+      hideResolvedElsewhere = hideResolved.checked = false;
+    }
+    if (!isDesign() && !isProcess() && backlogCollapsed) {
+      toggleBacklog(false);
       saveSettings();
     }
     filtersChanged();
   });
-  relationMode.addEventListener("change", saveSettings);
+  relationMode.addEventListener("change", () => {
+    if (!isProcess()) sharedRelationMode = relationMode.value;
+    saveSettings();
+  });
   document.querySelector(".minimap").addEventListener("toggle", saveSettings);
   function fitFilterResults(ids) {
     camera.fitCards(ids);
@@ -203,34 +236,40 @@
     filterMenu.firstElementChild.focus({preventScroll: true});
   }
   timelineResults.addEventListener("click", () => fitFilterResults(timelineIds));
-  backlogResults.addEventListener("click", () => fitFilterResults(backlogIds));
+  backlogResults.addEventListener("click", () => {
+    if (isProcess() && isCollapsed()) {
+      toggleBacklog(false);
+      applyFilters();
+    }
+    fitFilterResults(backlogIds);
+  });
   toggleUnassigned.addEventListener("click", () => {
-    const collapsed = !views.unassignedCollapsed();
+    const collapsed = !isCollapsed();
     if (collapsed) for (const id of views.backlog()) revealed.delete(id);
-    views.setUnassignedCollapsed(collapsed);
+    toggleBacklog(collapsed);
     applyFilters();
     if (collapsed) camera.fitAll();
     else if (backlogIds.length) camera.fitCards(backlogIds);
   });
   goBacklog.addEventListener("click", () => {
-    setBacklogCollapsed(false);
+    toggleBacklog(false);
     applyFilters();
     camera.fitCards(backlogIds);
     saveSettings();
   });
   backlogToggle?.addEventListener("change", () => {
-    setBacklogCollapsed(backlogToggle.checked);
+    toggleBacklog(backlogToggle.checked);
     filtersChanged();
     saveSettings();
   });
   document.addEventListener("storm:focus", ({detail}) => {
     focused = new Set(detail);
-    if (isDesign() && detail.some(id => views.backlog().has(id))) expandBacklog();
+    if ((isDesign() || isProcess()) && detail.some(id => views.backlog().has(id))) toggleBacklog(false);
     applyFilters();
   });
   document.addEventListener("storm:reveal", ({detail}) => {
     const ids = typeof detail === "string" ? [detail] : detail;
-    if (ids.some(id => views.backlog().has(id))) expandBacklog();
+    if (ids.some(id => views.backlog().has(id))) toggleBacklog(false);
     for (const id of ids) revealed.add(id);
     applyFilters();
   });
@@ -283,7 +322,9 @@
       label: node.dataset.lane || "Main flow",
     }));
     const backlog = find("backlog");
-    if (backlog && !isDesign()) lanes.push({y: Number.parseFloat(backlog.style.top), height: 32, label: "Backlog"});
+    if (backlog && !isDesign() && !isProcess()) {
+      lanes.push({y: Number.parseFloat(backlog.style.top), height: 32, label: "Backlog"});
+    }
     steps = [...document.querySelectorAll(".step")].map(node => ({
       x: Number(node.dataset.x), width: Number(node.dataset.width),
       label: "Step " + node.dataset.step,
@@ -336,7 +377,8 @@
   viewport.addEventListener("storm:view", event => showGuide(event.detail));
   document.addEventListener("storm:board", () => {
     revealed.clear();
-    if (!isDesign()) setBacklogCollapsed(backlogCollapsed);
+    hideResolved.checked = isProcess() ? views.processResolvedHidden() : hideResolvedElsewhere;
+    if (!isDesign() && !isProcess()) setBacklogCollapsed(backlogCollapsed);
     rebuildGuide();
     showGuide(camera.getView());
     applyFilters();

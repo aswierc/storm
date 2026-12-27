@@ -101,7 +101,8 @@
       link.title = byId.get(other).text;
       if (direction === "from") item.append(link, " → " + id);
       else item.append(id + " → ", link);
-      item.append(element("small", edge.label + " · " + statuses[edge.status]));
+      const relation = views.current() === "process" && edge.relation;
+      item.append(element("small", [edge.label, relation, statuses[edge.status]].filter(Boolean).join(" · ")));
       list.append(item);
     }
     content.append(element("h3", direction === "from" ? "Incoming relations" : "Outgoing relations"), list);
@@ -183,7 +184,13 @@
 
   function onBoardFocus() {
     const inBoard = [...seeds].filter(id => views.membership().has(id));
-    return relatedTo(inBoard);
+    const related = relatedTo(inBoard);
+    if (views.current() === "process" && views.processResolvedHidden()) {
+      for (const id of views.processResolved()) {
+        if (!seeds.has(id)) related.delete(id);
+      }
+    }
+    return related;
   }
 
   function goToFocus() {

@@ -158,6 +158,18 @@
     fit({x: 0, y: 0, w: width, h: height}, 1, true);
   }
 
+  function fitIfOffscreen() {
+    if (!visibleIds.size) return;
+    const area = usableArea();
+    const inView = [...visibleIds].some(id => {
+      const card = notes.get(id);
+      const x = view.x + card.x * view.scale, y = view.y + card.y * view.scale;
+      return x < area.right && y < area.bottom && x + card.w * view.scale > area.left &&
+        y + card.h * view.scale > area.top;
+    });
+    if (!inView) fitAll();
+  }
+
   function fitCards(ids) {
     const cards = [...ids].filter(id => visibleIds.has(id)).map(id => notes.get(id));
     if (!cards.length) return;
@@ -201,7 +213,8 @@
   function initialView(fitSmallBoard = false) {
     const area = usableArea(false);
     const fitScale = Math.min(1, area.w / width, area.h / height);
-    if (fitSmallBoard && fitScale >= (activeBoard === "design" ? 0.55 : 0.76)) return centerAt(width / 2, height / 2, fitScale, area);
+    const fitThreshold = activeBoard === "design" || activeBoard === "process" ? 0.55 : 0.76;
+    if (fitSmallBoard && fitScale >= fitThreshold) return centerAt(width / 2, height / 2, fitScale, area);
     const scale = activeBoard === "overview" ? 1 : Math.max(0.82, Math.min(1, area.w / width));
     return {x: area.left - (steps[0] ?? 0) * scale, y: area.top, scale};
   }
@@ -227,9 +240,10 @@
   }
 
   function save() {
-    boardViews.set(activeBoard, {...view});
+    const saved = {view: {...view}, anchor: anchorInView()};
+    boardViews.set(activeBoard, saved);
     try {
-      localStorage.setItem(storageKey(), JSON.stringify({view, anchor: anchorInView()}));
+      localStorage.setItem(storageKey(), JSON.stringify(saved));
     } catch {
       // Some browsers disable storage for directly opened files.
     }
@@ -237,7 +251,9 @@
 
   function restore() {
     if (boardViews.has(activeBoard)) {
-      view = {...boardViews.get(activeBoard)};
+      const saved = boardViews.get(activeBoard);
+      if (activeBoard === "process" && saved.anchor && suppressedIds.has(saved.anchor.id)) return false;
+      view = {...saved.view};
       return true;
     }
     try {
@@ -246,6 +262,7 @@
       const {x, y, scale} = record.view;
       if (![x, y, scale].every(Number.isFinite) || scale <= 0 || scale > maximumZoom) return false;
       const anchor = record.anchor;
+      if (activeBoard === "process" && anchor && suppressedIds.has(anchor.id)) return false;
       const card = anchor && notes.get(anchor.id);
       if (card && [anchor.x, anchor.y].every(Number.isFinite)) {
         view = {
@@ -499,8 +516,12 @@
   window.addEventListener("resize", scheduleRender);
   window.addEventListener("pagehide", save);
 
-  function updateExtent(suppressed = []) {
+  function updateExtent(suppressed = [], moved = []) {
     suppressedIds = new Set(suppressed);
+    for (const id of moved) {
+      const card = notes.get(id);
+      if (card) card.x = Number(card.node.dataset.x);
+    }
     width = Number(world.dataset.width);
     height = Number(world.dataset.height);
     setUpOverview();
@@ -539,7 +560,7 @@
   setBoard("overview", allNotes.keys());
 
   window.stormViewport = {
-    fitAll, fitCards, jumpTo, revealCard, getView: () => ({...view}),
+    fitAll, fitCards, fitIfOffscreen, jumpTo, revealCard, getView: () => ({...view}),
     setBoard, setView, updateExtent, setVisible, setFitSelection, save
   };
 })();

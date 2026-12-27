@@ -75,6 +75,7 @@ _ICON_PATHS = {
     "backlog": '<path d="M5 3h6l3 5v4a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8l3-5Zm-3 5h4l1 2h2l1-2h4"/>',
     "close": '<path d="m4 4 8 8m0-8-8 8"/>',
     "map": '<path d="m2 4 4-2 4 2 4-2v10l-4 2-4-2-4 2V4Zm4-2v10m4-8v10"/>',
+    "person": '<circle cx="8" cy="4.25" r="2.4"/><path d="M3.3 13v-1a4.7 4.7 0 0 1 9.4 0v1"/>',
 }
 
 
@@ -100,7 +101,9 @@ def _legend():
     return (f'<details class="legend popover"><summary title="Legend">{_icon("help")}'
             '<span class="sr-only">Legend</span></summary>'
             f'<div class="flyout"><h2>Card types</h2><ul>{"".join(types)}</ul>'
-            '<p>A dashed border marks a card without a step, shown near a related timeline card.</p>'
+            '<p class="timeline-legend">A dashed border marks a card without a step, shown near a related timeline card.</p>'
+            '<p class="process-legend">Flow shows recorded process connections. A dotted gray arrow between '
+            'events marks a recorded link with unspecified meaning. Dashed arrows flag unconfirmed or historical links.</p>'
             f'<h2>Statuses</h2><ul class="states">{states}</ul>'
             '<h2>Navigation</h2><p>Drag the board to pan. Hold Space to drag over cards. '
             'Pinch or use Ctrl/⌘ + wheel to zoom. Press / to search, 1 to fit, 2 to fit selection, '
@@ -127,12 +130,14 @@ def _note(card, origin):
     text = escape(card["text"])
     label, color = KINDS[kind]
     x, y = origin
+    actor_icon = f'<span class="actor-icon">{_icon("person")}</span>' if kind == "actor" else ""
     return (f'<article class="note" id="card-{key}" data-id="{key}" data-kind="{kind}" '
             f'data-state="{status}" data-x="{x}" data-y="{y}" '
             f'style="--paper:{color};left:{x}px;top:{y}px">'
             f'<button type="button" class="note-hit" aria-pressed="false" '
             f'aria-label="{key} · {label} · {STATUS[status]} · {text}">'
             f'<span class="note-id">{key}</span><span class="status {status}" title="{STATUS[status]}"></span>'
+            f'{actor_icon}'
             f'<span class="note-text">{text}</span>'
             f'<span class="note-type">{label} · {STATUS[status]}</span></button></article>')
 
@@ -200,7 +205,8 @@ def _toolbar(model, show_backlog):
 {_button("focus-mode", "focus", "Focus mode", 'aria-pressed="false"', '<span>Focus</span>')}
 <label class="connection-control" title="Connections">
 {_icon("links")}<select id="connection-mode" aria-label="Connections"><option value="off">Off</option>
-<option value="selection" selected>Selection</option><option value="all">All</option></select>
+<option value="flow" disabled hidden>Flow</option><option value="selection" selected>Selection</option>
+<option value="all">All</option></select>
 </label>
 {_legend()}
 </nav>

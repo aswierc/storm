@@ -3,7 +3,21 @@
 
   const svg = document.getElementById("connections");
   const mode = document.getElementById("connection-mode");
-  const {links} = JSON.parse(document.getElementById("board-data").textContent);
+  const {links, views} = JSON.parse(document.getElementById("board-data").textContent);
+  const flow = new Map(links.flatMap((edge, index) => {
+    const type = views.process.flow?.[index];
+    return type ? [[edge, type]] : [];
+  }));
+  const flowOption = mode.querySelector('[value="flow"]');
+  const processModeKey = "storm:connections:v1:" + location.pathname + "#process";
+  let processMode = "flow";
+  let sharedMode = mode.value;
+  try {
+    const saved = localStorage.getItem(processModeKey);
+    if (["flow", "selection", "all", "off"].includes(saved)) processMode = saved;
+  } catch {
+    // View settings remain available in memory.
+  }
   const namespace = "http://www.w3.org/2000/svg";
   const allNotes = new Map([...document.querySelectorAll(".note")].map(node => [
     node.dataset.id, {node, halfW: node.offsetWidth / 2, halfH: node.offsetHeight / 2}
@@ -37,10 +51,11 @@
     }
   }
 
-  let selected = [];
+  let selected = new Set();
   let board;
   let notes;
   let visible;
+  let positionsChanged = false;
   let contextFrames = new Map(), frameBounds = [];
 
   function element(name, attributes) {
@@ -50,12 +65,19 @@
   }
 
   const definitions = element("defs", {});
-  const marker = element("marker", {
-    id: "storm-arrow", viewBox: "0 0 10 10", refX: 9, refY: 5,
-    markerWidth: 4.5, markerHeight: 4.5, orient: "auto"
-  });
-  marker.append(element("path", {d: "M0 0 L10 5 0 10 2.5 5 Z", fill: "#287068"}));
-  definitions.append(marker);
+  function addMarker(id, color, size) {
+    const marker = element("marker", {
+      id, viewBox: "0 0 10 10", refX: 9, refY: 5,
+      markerWidth: size, markerHeight: size, orient: "auto"
+    });
+    marker.append(element("path", {d: "M0 0 L10 5 0 10 2.5 5 Z", fill: color}));
+    definitions.append(marker);
+  }
+  addMarker("storm-arrow", "#287068", 4.5);
+  addMarker("process-arrow", "#287068", 6);
+  addMarker("process-arrow-reference", "#596970", 5);
+  addMarker("process-arrow-proposed", "#705a85", 6);
+  addMarker("process-arrow-disputed", "#a04155", 6);
   const paths = element("g", {});
   const labels = element("g", {});
   svg.replaceChildren(definitions, paths, labels);
@@ -240,9 +262,53 @@
     best.labelPoints = best.segments.filter(([a, b]) => a[1] === b[1] && Math.abs(a[0] - b[0]) >= 36)
       .sort(([a, b], [c, d]) => Math.abs(d[0] - c[0]) - Math.abs(b[0] - a[0]))
       .flatMap(([a, b]) => [0.5, 0.3, 0.7].map(fraction => ({
-        x: a[0] + (b[0] - a[0]) * fraction, y: a[1] - 5
+        x: a[0] + (b[0] - a[0]) * fraction, y: a[1] - 5,
+        width: Math.abs(a[0] - b[0])
       })));
     return best;
+  }
+
+  function processRoute(edge, offset, bounds, taken, crosses, trunks) {
+    if (edge.from === edge.to) return designLoop(edge.from, offset, crosses, taken);
+    const from = notes.get(edge.from), to = notes.get(edge.to);
+    const spacing = Math.max(-27, Math.min(27, offset));
+    const start = ports(from, spacing, false), end = ports(to, spacing, true);
+    const leftToRight = start[3][1][0] <= end[2][1][0];
+    const rightToLeft = start[2][1][0] >= end[3][1][0];
+    const topToBottom = start[1][1][1] <= end[0][1][1];
+    const bottomToTop = start[0][1][1] >= end[1][1][1];
+    const candidates = [];
+    if (leftToRight) candidates.push([3, 2, 0]);
+    else if (rightToLeft) candidates.push([2, 3, 0]);
+    if (topToBottom) candidates.push([1, 0, 1]);
+    else if (bottomToTop) candidates.push([0, 1, 1]);
+
+    // Try the space between the facing sides first. Branches can share the
+    // first segment and then turn toward destinations above or below it.
+    for (const [source, target, axis] of candidates) {
+      const [a, aStem] = start[source], [b, bStem] = end[target];
+      const crossAxis = 1 - axis;
+      const center = (aStem[axis] + bStem[axis]) / 2;
+      const low = Math.min(aStem[axis], bStem[axis]), high = Math.max(aStem[axis], bStem[axis]);
+      const top = Math.min(a[crossAxis], b[crossAxis]), bottom = Math.max(a[crossAxis], b[crossAxis]);
+      const straight = top === bottom;
+      const offsets = straight ? [0] : [0, -8, 8, -16, 16, -24, 24];
+      for (const delta of offsets) {
+        const channel = center + delta;
+        if (channel < low || channel > high) continue;
+        if (!straight && trunks.some(trunk => trunk.axis === axis && Math.abs(trunk.channel - channel) < 6
+          && trunk.top < bottom && top < trunk.bottom && trunk.from !== edge.from && trunk.to !== edge.to)) continue;
+        const corners = axis === 0 ? [[channel, a[1]], [channel, b[1]]] : [[a[0], channel], [b[0], channel]];
+        const points = straight ? [a, b] : [a, ...corners, b];
+        const segments = points.slice(1).map((next, index) => [points[index], next]);
+        if (segments.some(([first, last]) => crosses(first, last))) continue;
+        if (!straight) trunks.push({axis, channel, top, bottom, from: edge.from, to: edge.to});
+        return recordRoute({d: "M" + points.map(point => point.join(" ")).join(" L"), segments}, taken);
+      }
+    }
+
+    return routeViaGutter(edge, offset, bounds, taken, notes, crosses) ||
+      routeOnGrid(edge, offset, bounds, taken, crosses);
   }
 
   function designLoop(id, offset, crosses, taken) {
@@ -355,7 +421,25 @@
     );
   }
 
-  function placeDesignLabels(pending, bounds) {
+  function processLabelPoints(path) {
+    const points = path.labelPoints || [];
+    const last = path.segments.at(-1), previous = path.segments.at(-2);
+    if (!last) return points;
+    const [start, end] = last;
+    if (previous && start[1] === end[1] && previous[0][0] === previous[1][0]) {
+      // Put the condition on the destination side of the final turn, on
+      // the side of the horizontal line which is clear of the vertical stem.
+      const descends = previous[0][1] < start[1];
+      return [{x: end[0], y: end[1] + (descends ? 16 : -7),
+        align: Math.sign(start[0] - end[0])}, ...points];
+    }
+    if (path.segments.length === 1 && start[0] === end[0]) {
+      return [{x: start[0], y: (start[1] + end[1]) / 2 + 3, align: 1}, ...points];
+    }
+    return points;
+  }
+
+  function placeLabels(pending, bounds, fitSegment = false) {
     // All labels start at the origin. Read their SVG boxes before writing positions.
     const measured = pending.map(({label, points}) => ({label, points, box: label.getBBox()}));
     const occupied = [...bounds];
@@ -366,7 +450,9 @@
         top: y + box.y - 2,
         bottom: y + box.y + box.height + 2
       });
-      const position = points.find(point => {
+      const position = points.map(point => point.align
+        ? {...point, x: point.x + point.align * (box.width / 2 + 7)} : point).find(point => {
+        if (fitSegment && point.width !== undefined && box.width > point.width + 28) return false;
         const area = roomAt(point);
         return !occupied.some(other => area.left < other.right && area.right > other.left &&
           area.top < other.bottom && area.bottom > other.top);
@@ -384,25 +470,35 @@
   function render() {
     const active = mode.value;
     const design = board === "design";
-    const showDesignBridges = design && active === "selection" && !selected.length;
-    const showMapLinks = board === "context" && active === "selection" && !selected.length;
+    const process = board === "process";
+    const routed = design || process;
+    const showDesignBridges = design && active === "selection" && !selected.size;
+    const showMapLinks = board === "context" && active === "selection" && !selected.size;
     const edges = active === "all" ? links : showMapLinks
       ? links.filter(edge => edge.from !== edge.to && contextFrames.has(edge.from) && contextFrames.has(edge.to))
       : showDesignBridges ? designBridges
-      : active === "selection" ? new Set(selected.flatMap(id => [...(edgesByCard.get(id) || [])])) : [];
+      : process && active === "flow" ? flow.keys()
+      : active === "selection" ? new Set([...selected].flatMap(id => [...(edgesByCard.get(id) || [])])) : [];
     const pathGroup = document.createDocumentFragment(), labelGroup = document.createDocumentFragment();
     const pending = [];
     const drawSelection = active === "selection" && !showMapLinks;
-    const bounds = showMapLinks ? frameBounds : design || drawSelection ? [...visible].map(noteBounds) : [];
+    const bounds = showMapLinks ? frameBounds : routed || drawSelection ? [...visible].map(noteBounds) : [];
     const geometry = showMapLinks ? contextFrames : notes;
-    const crosses = design ? designCollisionCheck(bounds) : null;
-    const taken = [];
+    const routingBounds = process ? bounds.map(box => ({
+      ...box, left: box.left - .75, right: box.right + .75,
+      top: box.top - .75, bottom: box.bottom + .75
+    })) : bounds;
+    const crosses = routed ? designCollisionCheck(routingBounds) : null;
+    const taken = [], trunks = [];
     for (const edge of edges) {
       if (!visible.has(edge.from) || !visible.has(edge.to)) continue;
       const parallel = pairedEdges.get([edge.from, edge.to].sort().join(" "));
       const offset = (parallel.indexOf(edge) - (parallel.length - 1) / 2) * 13;
       let path;
-      if (design) {
+      if (process) {
+        path = processRoute(edge, offset, bounds, taken, crosses, trunks);
+        if (!path) continue;
+      } else if (design) {
         path = edge.from === edge.to ? designLoop(edge.from, offset, crosses, taken)
           : routeViaGutter(edge, offset, bounds, taken, geometry, crosses) ||
             routeOnGrid(edge, offset, bounds, taken, crosses);
@@ -414,34 +510,55 @@
         if (showMapLinks && needsDetour && !detour) continue;
         path = detour || direct;
       }
+      const processType = flow.get(edge);
+      const processStyle = processType === "reference" || processType === "precedes" ? "reference"
+        : edge.status === "disputed" ? "disputed" : edge.status !== "confirmed" ? "proposed" : "";
+      const arrow = !process ? "storm-arrow" : "process-arrow" + (processStyle ? "-" + processStyle : "");
       const stroke = element("path", {
         d: path.d, class: "connection" + (edge.status === "confirmed" ? "" : " connection-unconfirmed"),
-        "marker-end": "url(#storm-arrow)"
+        "marker-end": `url(#${arrow})`
       });
-      if (design) {
+      if (routed) {
         stroke.dataset.from = edge.from;
         stroke.dataset.to = edge.to;
       }
+      if (process) {
+        stroke.dataset.flowKind = processType || "other";
+        stroke.dataset.status = edge.status;
+        if (processStyle) stroke.classList.add("process-connection-" + processStyle);
+      }
       pathGroup.append(stroke);
       // The inspector keeps labels available regardless of zoom or intervening notes.
-      if (active === "all" && !design) continue;
+      if (active === "all" && !routed) continue;
       const title = element("title", {});
       title.textContent = edge.label;
       stroke.style.pointerEvents = "stroke";
       stroke.append(title);
       if (active === "all") continue;
-      const points = path.labelPoints || [path];
+      const points = process ? processLabelPoints(path) : path.labelPoints || [path];
       if (!points.length) continue;
-      const position = design ? {x: 0, y: 0} : points.find(point => roomForLabel(edge, point, bounds));
+      const position = routed ? {x: 0, y: 0} : points.find(point => roomForLabel(edge, point, bounds));
       if (!position) continue;
       const label = element("text", {x: position.x, y: position.y, class: "connection-label", "text-anchor": "middle"});
       label.textContent = edge.label;
+      if (process) {
+        label.dataset.from = edge.from;
+        label.dataset.to = edge.to;
+      }
       labelGroup.append(label);
-      if (design) pending.push({label, points});
+      if (routed) pending.push({label, points});
     }
     paths.replaceChildren(pathGroup);
     labels.replaceChildren(labelGroup);
-    if (pending.length) placeDesignLabels(pending, bounds);
+    if (pending.length) placeLabels(pending, bounds, process);
+    if (process) highlightProcessSelection();
+  }
+
+  function highlightProcessSelection() {
+    for (const node of [...paths.children, ...labels.children]) {
+      node.classList.toggle("connection-muted", selected.size > 0 &&
+        !selected.has(node.dataset.from) && !selected.has(node.dataset.to));
+    }
   }
 
   function readFrames() {
@@ -467,7 +584,10 @@
   }
 
   function setBoard(key, ids) {
+    if (board !== "process") sharedMode = mode.value;
     board = key;
+    flowOption.hidden = flowOption.disabled = key !== "process";
+    mode.value = key === "process" ? processMode : sharedMode;
     notes = new Map();
     for (const id of ids) {
       const card = allNotes.get(id);
@@ -482,16 +602,45 @@
       }
     }
     readFrames();
-    selected = [];
-    visible = new Set(notes.keys());
+    selected = new Set();
+    visible = key === "process" ? new Set() : new Set(notes.keys());
+    positionsChanged = true;
     render();
   }
 
-  mode.addEventListener("change", render);
+  mode.addEventListener("change", () => {
+    if (board === "process") {
+      processMode = mode.value;
+      try {
+        localStorage.setItem(processModeKey, processMode);
+      } catch {
+        // View settings remain available in memory.
+      }
+    }
+    render();
+  });
   window.stormConnections = {
     setBoard,
-    setSelection(ids) { selected = [...ids]; render(); },
-    setVisible(ids) { visible = new Set([...ids].filter(id => notes.has(id))); render(); }
+    setSelection(ids) {
+      selected = new Set(ids);
+      if (board === "process" && mode.value !== "selection") highlightProcessSelection();
+      else render();
+    },
+    setVisible(ids) {
+      const next = new Set([...ids].filter(id => notes.has(id)));
+      if (board === "process" && !positionsChanged && visible.size === next.size &&
+        [...next].every(id => visible.has(id))) return;
+      positionsChanged = false;
+      visible = next;
+      render();
+    },
+    updatePositions(ids) {
+      for (const id of ids) {
+        const note = notes.get(id);
+        if (note) note.x = Number(allNotes.get(id).node.dataset.x) + note.halfW;
+      }
+      positionsChanged = true;
+    }
   };
   setBoard("overview", allNotes.keys());
 })();

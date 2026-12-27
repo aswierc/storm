@@ -343,15 +343,14 @@ def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_labe
 def stage_layouts(cards, links):
     """Build view geometry from one v1 model."""
     from design_layout import design_layout
+    from process_layout import process_layout
 
     neighbors = _neighbors(links)
     return {
         "overview": _timeline_layout(cards, neighbors, {}),
         "discovery": _frame_layout(_discovery_groups(cards), neighbors),
         "big-picture": _event_timeline(cards, neighbors, {"event", "hotspot"}, {"event"}),
-        "process": _event_timeline(cards, neighbors, {
-            "event", "hotspot", "actor", "command", "policy", "read-model", "external",
-        }, {"event", "command"}),
+        "process": process_layout(cards, links, neighbors),
         "design": design_layout(cards, links, neighbors),
         "context": _frame_layout(_boundary_groups(
             cards, neighbors, "context", CONTEXT_GROUPS, "Linked to multiple contexts", "Context",

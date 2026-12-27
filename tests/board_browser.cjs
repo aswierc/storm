@@ -503,6 +503,157 @@ async function checkLongDesignText(page, directory) {
   }
 }
 
+async function assertProcessRoutes(paths, expectedLinks) {
+  const tracks = await paths.evaluateAll(edges => {
+    const notes = new Map([...document.querySelectorAll(".note:not([hidden])")].map(note => {
+      const {x, y} = note.dataset;
+      const left = Number(x), top = Number(y);
+      return [note.dataset.id, {left, top, right: left + note.offsetWidth, bottom: top + note.offsetHeight}];
+    }));
+    const closeTo = (point, box) => box && point.x >= box.left - 4 && point.y >= box.top - 4 &&
+      point.x <= box.right + 4 && point.y <= box.bottom + 4;
+    const inside = (point, box) => point.x > box.left + 0.25 && point.y > box.top + 0.25 &&
+      point.x < box.right - 0.25 && point.y < box.bottom - 0.25;
+    return edges.map(path => {
+      const {from, to} = path.dataset;
+      const length = path.getTotalLength(), samples = Math.ceil(length / 2);
+      let avoidsCards = true;
+      for (let i = 1; i < samples && avoidsCards; i++) {
+        const point = path.getPointAtLength(i * length / samples);
+        avoidsCards = ![...notes.values()].some(box => inside(point, box));
+      }
+      return {
+        from, to, avoidsCards, arrow: Boolean(path.getAttribute("marker-end")),
+        correctDirection: closeTo(path.getPointAtLength(0), notes.get(from)) &&
+          closeTo(path.getPointAtLength(length), notes.get(to))
+      };
+    });
+  });
+  const actual = tracks.map(({from, to}) => from + "→" + to).sort();
+  assert.deepEqual(actual, expectedLinks.map(({from, to}) => from + "→" + to).sort());
+  for (const track of tracks) {
+    assert(track.correctDirection && track.avoidsCards && track.arrow,
+      `Process route must connect ${track.from} to ${track.to} without crossing cards`);
+  }
+}
+
+async function checkProcess(page, directory) {
+  const path = join(directory, "process");
+  mkdirSync(path);
+  const modelPath = join(path, "model.json");
+  const boardURL = pathToFileURL(join(path, "board.html")).href;
+  const sample = JSON.parse(readFileSync(join(root, "examples", "transaction-assignment.json")));
+  const card = id => page.locator("#card-" + id);
+  const mode = page.locator("#connection-mode");
+  const paths = page.locator("#connections path.connection");
+  const x = async id => Number(await card(id).getAttribute("data-x"));
+  const y = async id => Number(await card(id).getAttribute("data-y"));
+  for (const steps of [true, false]) {
+    if (!steps) for (const item of sample.cards) delete item.step;
+    regenerate(modelPath, Buffer.from(JSON.stringify(sample)));
+    await page.goto(boardURL + "#process");
+    await page.reload();
+    assert.equal(await mode.inputValue(), "flow");
+    for (const {id} of sample.cards) assert(await card(id).isVisible(), id + " is part of the modeled flow");
+    assert(await page.locator("#toggle-backlog").isHidden());
+    assert(await y("V1") < await y("A1"), "Decision input sits above its actor");
+    const path = ["A1", "C1", "E1", "P1", "C2", "E4"];
+    const origins = await Promise.all(path.map(x));
+    for (let i = 1; i < origins.length; i++) assert(origins[i - 1] < origins[i], "The primary path reads left to right");
+    const branches = await Promise.all(["E2", "E3", "P1"].map(y));
+    assert.equal(new Set(branches).size, branches.length, "Sibling branches are visually distinct");
+    const actor = await card("A1").boundingBox(), command = await card("C1").boundingBox();
+    assert(actor.width < command.width && actor.height < command.height);
+    assert(await card("A1").locator(".actor-icon").isVisible());
+    await assertProcessRoutes(paths, sample.links);
+    await page.locator("#fit-board").click();
+    await paint(page);
+    const labels = await page.locator("#connections text.connection-label:visible").allTextContents();
+    assert(labels.some(label => label === "if amount remains"), "Flow shows an outcome condition inline");
+  }
+
+  const expanded = {
+    ...sample, cards: [...sample.cards,
+      { id: "H1", kind: "hotspot", status: "resolved", text: "When is the amount checked?", note: "Before assigning." },
+      { id: "H2", kind: "hotspot", status: "open", text: "When is a retry useful?" },
+      { id: "H3", kind: "hotspot", status: "open", text: "Which request starts reconciliation?" },
+      { id: "G1", kind: "aggregate", status: "proposed", text: "Assignment" }],
+    links: [...sample.links,
+      { from: "H1", to: "C1", relation: "concerns", label: "amount check", status: "confirmed" },
+      { from: "H2", to: "P1", relation: "concerns", label: "retry", status: "open" },
+      { from: "C1", to: "G1", label: "handled by", status: "proposed" }],
+  };
+  regenerate(modelPath, Buffer.from(JSON.stringify(expanded)));
+  await page.reload();
+  assert(await card("H2").isVisible());
+  assert(await card("H1").isHidden());
+  assert(await card("H3").isHidden());
+  assert.equal(await paths.count(), 8);
+
+  const filters = page.locator(".filters summary");
+  await filters.click();
+  assert(await page.locator("#hide-resolved").isChecked());
+  await page.locator("#hide-resolved").uncheck();
+  assert(await card("H1").isVisible());
+  await page.locator("#hide-resolved").check();
+  assert(await card("H1").isHidden());
+  await page.locator("#toggle-backlog").uncheck();
+  assert(await card("H3").isVisible());
+  await page.locator("#toggle-backlog").check();
+  assert(await card("H3").isHidden());
+  await filters.click();
+
+  const search = page.locator("#search");
+  await search.fill("amount checked");
+  await search.press("Enter");
+  await page.locator("#card-H1.selected").waitFor();
+  await page.keyboard.press("Escape");
+  await search.fill("");
+  await page.goto(boardURL + "#process/card-H1");
+  await page.locator("#card-H1.selected").waitFor();
+  await page.locator("#inspector a[data-link-card='C1']").click();
+  await page.locator("#card-C1.selected").waitFor();
+  assert.equal(await mode.inputValue(), "flow", "Selection does not disable the process flow");
+  await mode.selectOption("selection");
+  assert((await paths.count()) > 0 && (await paths.count()) < 8);
+  await mode.selectOption("all");
+  assert((await paths.count()) > 8, "All also draws visible links to Hot Spots");
+  await mode.selectOption("off");
+  assert.equal(await paths.count(), 0);
+  await mode.selectOption("flow");
+  await switchBoard(page, "design");
+  await page.locator("#card-C1.selected").waitFor();
+  assert.equal(await mode.inputValue(), "selection");
+  await switchBoard(page, "process");
+  await page.locator("#card-C1.selected").waitFor();
+  assert.equal(await mode.inputValue(), "flow");
+  await page.locator("#show-in-view").selectOption("design");
+  await page.locator("#card-C1.selected").waitFor();
+  assert.equal(await page.locator("#world").getAttribute("data-board-view"), "design");
+}
+
+async function checkProcessReturn(page, directory) {
+  const path = join(directory, "process-return");
+  mkdirSync(path);
+  const modelPath = join(path, "model.json");
+  const sample = JSON.parse(readFileSync(join(root, "examples", "transaction-assignment.json")));
+  const legacy = sample.links.find(edge => edge.from === "E1" && edge.to === "E2");
+  delete legacy.relation;
+  legacy.label = "related";
+  sample.cards.find(card => card.id === "E4").step = 2;
+  sample.links.push({ from: "E4", to: "C1", label: "when reviewed again", status: "disputed", relation: "triggers" });
+  regenerate(modelPath, Buffer.from(JSON.stringify(sample)));
+  await page.goto(pathToFileURL(join(path, "board.html")).href + "#process");
+  const paths = page.locator("#connections path.connection");
+  assert.equal(await paths.count(), 9);
+  const neutral = page.locator("#connections path[data-from='E1'][data-to='E2']");
+  const back = page.locator("#connections path[data-from='E4'][data-to='C1']");
+  assert.equal(await neutral.getAttribute("data-flow-kind"), "reference");
+  assert.equal(await back.getAttribute("data-status"), "disputed");
+  assert.notEqual(await neutral.getAttribute("marker-end"), await back.getAttribute("marker-end"));
+  await assertProcessRoutes(paths, sample.links);
+}
+
 async function main() {
   const directory = mkdtempSync(join(tmpdir(), "storm-board-"));
   let browser;
@@ -529,6 +680,8 @@ async function main() {
     await checkCardLinks(page, pathToFileURL(join(directory, "board.html")).href);
     await checkDesign(page, directory);
     await checkLongDesignText(page, directory);
+    await checkProcess(page, directory);
+    await checkProcessReturn(page, directory);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
     console.log("Offline board browser checks passed.");

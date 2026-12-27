@@ -11,6 +11,23 @@
   let backlog = new Set(views.overview.backlog_ids);
 
   const design = views.design;
+  const process = views.process;
+  const resolved = new Set(process.resolved_ids || []);
+  const hasProcessCore = process.backlog_ids.length + resolved.size < Object.keys(process.positions).length;
+  const processShelvesKey = storageKey + ":process-shelves";
+  let processBacklogCollapsed = hasProcessCore;
+  let processResolvedHidden = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(processShelvesKey));
+    if (hasProcessCore && typeof saved?.backlogCollapsed === "boolean") {
+      processBacklogCollapsed = saved.backlogCollapsed;
+    }
+    if (typeof saved?.resolvedHidden === "boolean") processResolvedHidden = saved.resolvedHidden;
+  } catch {
+    // Local file viewers may disable persistent storage.
+  }
+  let processResolvedShown = !processResolvedHidden;
+  let laidOutProcessShelves;
   const hasDesignCore = design.backlog_ids.length < Object.keys(design.positions).length;
   const unassignedKey = storageKey + ":unassigned";
   let unassignedCollapsed = hasDesignCore;
@@ -22,18 +39,77 @@
     }
   }
 
-  function designSuppressed() {
-    return activeKey === "design" && unassignedCollapsed ? backlog : [];
+  function suppressedIds() {
+    if (activeKey === "design" && unassignedCollapsed) return backlog;
+    if (activeKey !== "process") return [];
+    return [...(processBacklogCollapsed ? backlog : []), ...(processResolvedShown ? [] : resolved)];
+  }
+
+  function processBounds(plan) {
+    if (processBacklogCollapsed) {
+      return processResolvedShown ? plan.resolved_size : plan.main_size;
+    }
+    return processResolvedShown ? null : plan.backlog_size;
   }
 
   function applyBounds(plan) {
     const collapsed = activeKey === "design" && unassignedCollapsed;
-    const [width, height] = (collapsed && plan.main_size?.length) ? plan.main_size : [plan.width, plan.height];
+    const bounds = activeKey === "process" ? processBounds(plan) : collapsed ? plan.main_size : null;
+    const [width, height] = bounds || [plan.width, plan.height];
     Object.assign(world.dataset, {width, height, boardView: activeKey});
     Object.assign(world.style, {width: width + "px", height: height + "px"});
     if (activeKey === "design") {
       world.querySelectorAll(".pool, #backlog").forEach(node => { node.hidden = collapsed; });
     }
+    if (activeKey === "process") {
+      world.querySelectorAll(".pool, #backlog").forEach(node => { node.hidden = processBacklogCollapsed; });
+      world.querySelectorAll(".resolved-pool").forEach((node, index) => {
+        node.hidden = !processResolvedShown;
+        node.style.left = plan.resolved_groups[index][1] - processResolvedOffset() + "px";
+      });
+      for (const id of resolved) {
+        const node = notes.get(id);
+        const x = plan.positions[id][0] - processResolvedOffset();
+        node.dataset.x = x;
+        node.style.left = x + "px";
+      }
+      laidOutProcessShelves = [processBacklogCollapsed, processResolvedShown];
+    }
+  }
+
+  function processResolvedOffset() {
+    return processBacklogCollapsed ? process.resolved_offset || 0 : 0;
+  }
+
+  function saveProcessShelves() {
+    try {
+      localStorage.setItem(processShelvesKey, JSON.stringify({
+        backlogCollapsed: processBacklogCollapsed, resolvedHidden: processResolvedHidden
+      }));
+    } catch {
+      // The current view still keeps the settings in memory.
+    }
+  }
+
+  function setProcessBacklogCollapsed(collapsed) {
+    if (collapsed === processBacklogCollapsed) return;
+    processBacklogCollapsed = collapsed;
+    saveProcessShelves();
+  }
+
+  function setProcessResolvedHidden(hidden) {
+    processResolvedHidden = hidden;
+    saveProcessShelves();
+  }
+
+  function updateProcessShelves(showResolved) {
+    const [backlogWasCollapsed, resolvedWasShown] = laidOutProcessShelves;
+    if (backlogWasCollapsed === processBacklogCollapsed && resolvedWasShown === showResolved) return false;
+    processResolvedShown = showResolved;
+    applyBounds(process);
+    window.stormViewport.updateExtent(suppressedIds(), resolved);
+    window.stormConnections.updatePositions(resolved);
+    return (!backlogWasCollapsed && processBacklogCollapsed) || (resolvedWasShown && !showResolved);
   }
 
   function setUnassignedCollapsed(collapsed) {
@@ -47,7 +123,7 @@
       }
     }
     applyBounds(design);
-    window.stormViewport.updateExtent(designSuppressed());
+    window.stormViewport.updateExtent(suppressedIds());
   }
 
   function hasView(key) {
@@ -137,10 +213,12 @@
       node.setAttribute("aria-label", label);
       node.style.top = plan.backlog_y + "px";
       const title = heading(node, "h2", label + " ");
-      if (activeKey !== "design") heading(title, "span", "No step assigned");
+      if (activeKey === "process") heading(title, "span", "Outside the modeled flows");
+      else if (activeKey !== "design") heading(title, "span", "No step assigned");
       scaffold.append(node);
     }
     plan.groups.forEach(group => scaffold.append(frame(group, "pool")));
+    (plan.resolved_groups || []).forEach(group => scaffold.append(frame(group, "pool resolved-pool")));
     plan.frames.forEach(group => scaffold.append(frame(group, "stage-frame")));
     for (const [id, bounds] of Object.entries(plan.boundaries || {})) scaffold.append(aggregateBoundary(id, bounds));
     world.querySelectorAll("#timeline, #backlog, .pool, .stage-frame, .aggregate-boundary").forEach(node => node.remove());
@@ -156,13 +234,15 @@
       const button = node.firstElementChild;
       const card = byId.get(id);
       const type = rules.has(id) ? "Business Rule" : kinds[card.kind][0];
-      button.querySelector(".note-type").textContent = activeKey === "design" ? type : type + " · " + statuses[card.status];
-      if (activeKey === "design") button.title = type + " · " + statuses[card.status] + " · " + card.text;
+      const compact = activeKey === "design" || activeKey === "process";
+      button.querySelector(".note-type").textContent = compact ? type : type + " · " + statuses[card.status];
+      if (compact) button.title = type + " · " + statuses[card.status] + " · " + card.text;
       else button.removeAttribute("title");
       const size = plan.sizes?.[id];
       node.style.width = size ? size[0] + "px" : "";
       node.style.height = size ? size[1] + "px" : "";
-      node.style.setProperty("--design-lines", size ? Math.max(1, Math.floor((size[1] - 47) / 15.6)) : "");
+      const lineBudget = activeKey === "process" ? 43 : 47;
+      node.style.setProperty("--note-lines", size ? Math.max(1, Math.floor((size[1] - lineBudget) / 15.6)) : "");
 
       if (companions.has(id)) button.setAttribute("aria-description", "Linked card without a step");
       else button.removeAttribute("aria-description");
@@ -195,14 +275,15 @@
     selection.clearSelection();
     const plan = views[key];
     activeKey = key;
+    if (key === "process") processResolvedShown = !processResolvedHidden;
     members = new Set(Object.keys(plan.positions));
     backlog = new Set(plan.backlog_ids);
     renderPlan(plan);
     updateTabs(key);
-    window.stormViewport.setBoard(key, members, designSuppressed());
+    window.stormViewport.setBoard(key, members, suppressedIds());
     window.stormConnections.setBoard(key, members);
     document.dispatchEvent(new CustomEvent("storm:board"));
-    if (retain) selection.select(id, {reveal: false});
+    if (retain) selection.select(id, {reveal: key === "process"});
     if (updateURL) withFragment(key, retain ? id : null, "pushState");
     try {
       localStorage.setItem(storageKey, key);
@@ -260,6 +341,10 @@
     backlog: () => backlog,
     unassignedCollapsed: () => unassignedCollapsed,
     setUnassignedCollapsed,
+    processBacklogCollapsed: () => processBacklogCollapsed,
+    processResolvedHidden: () => processResolvedHidden,
+    processResolved: () => resolved,
+    setProcessBacklogCollapsed, setProcessResolvedHidden, updateProcessShelves,
     hasTimeline: () => views[activeKey].steps.length > 0,
     viewsFor: id => keys.filter(key => hasCard(key, id)),
   };

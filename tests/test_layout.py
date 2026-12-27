@@ -120,7 +120,7 @@ class LayoutTest(unittest.TestCase):
         self.assertLess(len({y for _, y in plan.positions.values()}), 20)
         self.assertEqual(len(plan.positions), 300)
 
-    def test_process_uses_direct_links_to_place_companions_without_assigning_steps(self):
+    def test_process_links_organize_fragments_without_changing_big_picture(self):
         cards = [
             card("E1", lane="Renewal", step=3),
             card("E2", lane="Payout", step=7),
@@ -131,16 +131,19 @@ class LayoutTest(unittest.TestCase):
         links = [link("C1", "E1"), link("H1", "C1"), link("E3", "E1")]
         original = deepcopy((cards, links))
 
-        process = stage_layouts(cards, links)["process"]
+        plans = stage_layouts(cards, links)
+        process, big_picture = plans["process"], plans["big-picture"]
 
         self.assertEqual((cards, links), original)
-        self.assertEqual([step for step, _, _ in process.steps], [3, 7])
-        self.assertEqual(process.companions, ["C1"])
-        self.assertEqual(process.backlog_ids, ["H1", "E3"])
+        self.assertFalse(process.steps)
+        self.assertFalse(process.backlog_ids)
+        self.assertEqual(process.flow, {0: "flow", 2: "reference"})
+        self.assertEqual([step for step, _, _ in big_picture.steps], [3, 7])
+        self.assertEqual(big_picture.backlog_ids, ["H1", "E3"])
         ex, ey = process.positions["E1"]
         cx, cy = process.positions["C1"]
-        self.assertLessEqual(abs(cx - ex), CARD_W * 1.1)
-        self.assertLessEqual(abs(cy - ey), CARD_H * 1.1)
+        self.assertLess(cx, ex)
+        self.assertEqual(cy + process.sizes["C1"][1] // 2, ey + process.sizes["E1"][1] // 2)
 
     def test_design_frames_include_direct_links_and_set_shared_cards_apart(self):
         cards = [
