@@ -100,8 +100,7 @@
     const card = definition(id);
     const text = card.id;
     const link = element("a", text);
-    const occurrence = occurrences.get(id);
-    const key = occurrence ? "process" : views.hasCard(views.current(), id) ? views.current() : "overview";
+    const key = views.cardView(views.current(), id);
     link.href = views.fragment(key, id);
     link.title = card.text;
     link.dataset.linkCard = id;

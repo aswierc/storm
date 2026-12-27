@@ -73,6 +73,9 @@
       world.style.setProperty("--scenario-caption-scale", Math.max(1, Math.min(8, 0.9 / view.scale)));
     }
     const level = detail(view.scale);
+    if (cameraScope === "model" && (level === "map" || level === "ids")) {
+      world.style.setProperty("--process-model-id-size", `${Math.min(48, 10 / view.scale)}px`);
+    }
     if (viewport.dataset.detail !== level) viewport.dataset.detail = level;
     const percentage = Math.round(view.scale * 100);
     const label = percentage < 1 ? "<1%" : percentage + "%";

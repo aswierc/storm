@@ -193,6 +193,8 @@
       empty.firstElementChild.textContent = `Matches in ${parkedLabel}. Press Enter to open one.`;
     } else if (views.isOccurrenceView() && !members.size) {
       empty.firstElementChild.textContent = "No occurrences in this scenario.";
+    } else if (!members.size && views.isProcessModel()) {
+      empty.firstElementChild.textContent = "Record confirmed general process links between definitions to build this view.";
     } else if (!members.size) {
       empty.firstElementChild.textContent = views.current() === "context"
         ? "Add a bounded context to map its connections here."

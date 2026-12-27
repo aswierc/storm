@@ -140,6 +140,135 @@ async function checkScenarios(page, directory, regenerate) {
   await page.locator('.focus-text a[href$="/occurrence-O104"]').click();
   await hash(page, "#process/scenario-S1/occurrence-O104");
   await page.locator("#occurrence-O104.selected").waitFor();
+
+  await checkProcessModel(page, directory, regenerate);
+}
+
+async function checkProcessModel(page, directory, regenerate) {
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  Object.assign(model.cards.find(card => card.id === "E9"), {
+    originStage: "big-picture", lane: "Discovery notes", step: 20,
+  });
+  model.cards.push({id: "R201", kind: "requirement", text: "Check the deposit currency",
+    status: "confirmed", source: "Fictional workshop"});
+  model.links.push({from: "R201", to: "C1", relation: "constrains",
+    label: "same currency required", status: "confirmed"});
+  const examples = [
+    ["E201", "Assigned 100 PLN to a deposit", "S1", "O104"],
+    ["E202", "Assigned 200 PLN to a deposit", "S3", "O308"],
+    ["E203", "Assigned 300 PLN to a deposit", "S3", "O312"],
+  ];
+  const baseline = workshop(directory, "shared-process", model, regenerate);
+  for (const [index, [id, text, scenarioId, occurrenceId]] of examples.entries()) {
+    model.cards.push({id, text, kind: "event", status: "confirmed", source: "Fictional workshop",
+      originStage: "big-picture", lane: "Discovery notes", step: index + 21});
+    model.refinements.push({id: `F${201 + index}`, parentCardId: id, scenarioId, status: "confirmed",
+      childOccurrenceIds: [occurrenceId]});
+  }
+  const url = workshop(directory, "shared-process-with-history", model, regenerate);
+
+  async function fitModel(board, fragment = "#process/model") {
+    await page.goto(board + fragment);
+    await page.locator("#fit-board").click();
+    return page.locator("#world").evaluate(world => ({
+      size: [world.dataset.width, world.dataset.height],
+      scale: window.stormViewport.getView().scale,
+      notes: [...world.querySelectorAll(".note:not([hidden])")].map(note => note.dataset.id),
+      backlog: [...window.stormViews.backlog()],
+      minimap: [...document.querySelectorAll("#minimap-content rect")].map(rect => rect.outerHTML),
+      fragments: [...world.querySelectorAll(".stage-frame")].map(frame => frame.outerHTML),
+    }));
+  }
+
+  const original = await fitModel(baseline);
+  await page.goto(url + "#process/model");
+  await page.evaluate(() => {
+    const storageKey = "storm-camera-v1:" + location.pathname + "#process";
+    localStorage.setItem(storageKey, JSON.stringify({view: {x: 24, y: 92, scale: 0.17}}));
+  });
+  await page.reload();
+  assert.notEqual(await page.evaluate(() => window.stormViewport.getView().scale), 0.17,
+    "Process Model uses a dedicated camera after regeneration");
+  assert.deepEqual(await fitModel(url), original, "Historical examples do not change the Process Model extent or fit");
+  assert(await page.locator("#card-E8").isVisible());
+  assert(await page.locator("#card-E9").isVisible(), "A Big Picture refinement parent with a general role stays");
+  assert.equal(await page.locator(".occurrence-note").count(), 0);
+  assert.equal(await page.locator('#connections path[data-from="E8"][data-to="V1"]').count(), 0,
+    "Local occurrence links stay within their scenario");
+  assert(original.backlog.includes("R201"), "A requirement related to the process is in its backlog");
+  const search = page.locator("#search");
+  await search.fill("R201");
+  await search.press("Enter");
+  await hash(page, "#process/card-R201");
+  assert(await page.locator("#card-R201.selected").isVisible());
+  await search.fill("");
+  await page.goto(url + "#process/card-E8");
+  assert.equal(await page.locator("#inspector-body .example-data").count(), 0);
+  assert.equal(await page.locator("#inspector-body .used-in a[data-link-card^='O']").count(), 5);
+  assert(await page.locator("#inspector-body a[data-link-card='E202'][href='#big-picture/card-E202']").isVisible());
+
+  await page.goto(url + "#process/card-T1");
+  await hash(page, "#card-T1");
+  assert(await page.locator("#card-T1.selected").isVisible(), "A definition outside both views opens in Overview");
+  await page.goto(url + "#process/model");
+  await search.fill("E201");
+  assert(await page.locator("#card-E201").isHidden());
+  assert.match(await page.locator("#empty").innerText(), /match elsewhere/);
+  await search.press("Enter");
+  await hash(page, "#big-picture/card-E201");
+  assert(await page.locator("#card-E201.selected").isVisible());
+  await search.fill("");
+
+  await page.goto(url + "#process/card-E202");
+  await hash(page, "#big-picture/card-E202");
+  assert(await page.locator("#card-E202.selected").isVisible());
+  assert(await page.locator("#card-E203").isVisible());
+  await page.locator("#inspector-body a[data-link-card='O308']").click();
+  await hash(page, "#process/scenario-S3/occurrence-O308");
+  assert.equal(await page.locator(".occurrence-note:not([hidden])[data-card-id='E8']").count(), 3);
+  assert.match(await page.locator("#inspector-body .example-data").innerText(), /200 PLN/);
+  await checkLocalEdges(page, model, "S3");
+  await page.locator("#scenario-view").selectOption(":model");
+  assert.equal(await page.locator(".note.selected").count(), 0);
+  assert.equal(await page.locator(".note:not([hidden])[data-id='E8']").count(), 1);
+  await uniqueIds(page);
+
+  const zoom = async (scale) => {
+    await page.evaluate(value => {
+      const camera = window.stormViewport;
+      camera.setView({...camera.getView(), scale: value}, false);
+    }, scale);
+    const percent = Math.round(scale * 100) + "%";
+    await page.waitForFunction(value => document.getElementById("zoom-level").textContent === value, percent);
+  };
+  const id = page.locator("#card-E8 .note-id");
+  for (const scale of [0.24, 0.34]) {
+    await zoom(scale);
+    assert(await id.isVisible(), "Process Model keeps card IDs visible when zoomed out");
+    const size = await id.evaluate(node => parseFloat(getComputedStyle(node).fontSize) * window.stormViewport.getView().scale);
+    assert(size >= 9 && size <= 11, "Short IDs remain legible on screen");
+  }
+  await page.locator("#scenario-view").selectOption("S3");
+  await zoom(0.24);
+  assert(await page.locator("#occurrence-O308 .note-id").isHidden(), "Scenario map zoom keeps the existing level of detail");
+
+  const noGeneralLinks = workshop(directory, "local-process-only", {...model, links: []}, regenerate);
+  await page.goto(noGeneralLinks + "#process/model");
+  assert.match(await page.locator("#empty").innerText(), /Record confirmed general process links between definitions/);
+  await page.locator("#scenario-view").selectOption("S3");
+  await checkLocalEdges(page, model, "S3");
+
+  const legacy = JSON.parse(readFileSync(join(__dirname, "..", "examples", "transaction-assignment.json")));
+  legacy.cards.push({id: "E301", kind: "event", text: "Recorded a historical payment",
+    status: "confirmed", source: "Fictional workshop", step: 30, lane: "Discovery notes"});
+  const v1 = workshop(directory, "legacy-process", legacy, regenerate);
+  const v2 = workshop(directory, "migrated-process", {
+    ...legacy, version: 2, scenarios: [], occurrences: [], connections: [], refinements: [],
+  }, regenerate);
+  const legacyPlan = await fitModel(v1, "#process");
+  assert(legacyPlan.notes.includes("E301"), "Legacy step-only events stay visible");
+  assert.deepEqual(await fitModel(v2, "#process"), legacyPlan, "Technical migration preserves the legacy Process view");
+  assert(await page.locator("#scenario-view").isHidden());
 }
 
 function largeModel() {

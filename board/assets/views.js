@@ -186,6 +186,13 @@
     return hasView(key) && Object.hasOwn(views[key].positions, id);
   }
 
+  function cardView(key, id) {
+    if (occurrences.has(id)) return "process";
+    if (hasCard(key, id)) return key;
+    if (key === "process" && scenarios.size && hasCard("big-picture", id)) return "big-picture";
+    return "overview";
+  }
+
   function fragment(key, id, scope = processScope, page = allPage) {
     const occurrence = occurrences.get(id);
     if (key === "process" && occurrence) {
@@ -489,7 +496,9 @@
     renderPlan(activePlan);
     updateTabs(key);
     updateScenarioControls();
-    const cameraScope = isOccurrenceView() ? (scope === ":all" ? "page/" + allPage : "scenario/" + scope) : "";
+    let cameraScope = "";
+    if (isOccurrenceView()) cameraScope = scope === ":all" ? "page/" + allPage : "scenario/" + scope;
+    else if (key === "process" && scope === ":model") cameraScope = "model";
     window.stormViewport.setBoard(key, members, suppressedIds(), cameraScope);
     window.stormConnections.setBoard(key, members, activePlan.flow, isOccurrenceView());
     document.dispatchEvent(new CustomEvent("storm:board"));
@@ -522,7 +531,7 @@
       return;
     }
     if (!byId.has(id)) return;
-    const target = hasCard(key, id) ? key : "overview";
+    const target = cardView(key, id);
     const scope = target === "process" && scenarios.size ? ":model" : processScope;
     const switching = target !== activeKey || (target === "process" && scope !== processScope);
     if (switching) activate(target, {updateURL: false, scope});
@@ -550,7 +559,12 @@
     }
     const card = /^#(?:([a-z-]+)\/)?card-([a-zA-Z][a-zA-Z0-9_-]*)$/.exec(hash);
     if (card && (!card[1] || hasView(card[1])) && byId.has(card[2])) {
-      openCard(card[2], card[1] || "overview", {updateURL: false, syncURL: false});
+      const requested = card[1] || "overview";
+      const target = cardView(requested, card[2]);
+      openCard(card[2], target, {updateURL: false, syncURL: false});
+      if (scenarios.size && requested === "process" && target !== requested) {
+        withFragment(target, card[2], "replaceState");
+      }
       return;
     }
     const processPage = /^#process\/page-(\d+)$/.exec(hash);
@@ -592,7 +606,7 @@
   }
 
   window.stormViews = {
-    start, openCard, openScenario, fragment, withFragment, viewNames, hasCard,
+    start, openCard, openScenario, fragment, withFragment, viewNames, hasCard, cardView,
     recordOccurrence(id) {
       const item = occurrences.get(id);
       if (item) lastOccurrence.set(item.cardId, id);
@@ -601,6 +615,7 @@
     membership: () => members,
     backlog: () => backlog,
     isOccurrenceView,
+    isProcessModel: () => activeKey === "process" && processScope === ":model",
     scenario: () => scenarios.get(processScope),
     scenarioPage: () => activeKey === "process" && processScope === ":all" && pages.length > 1
       ? [allPage + 1, pages.length] : null,

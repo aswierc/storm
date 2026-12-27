@@ -312,6 +312,15 @@ body:has(#world[data-board-view="process"]) .timeline-legend { display: none; }
 }
 #world[data-board-view="process"] .actor-icon .icon { width: 14px; height: 14px; }
 #viewport[data-detail="ids"] #world[data-board-view="process"] .note-id { font-size: 28px; }
+#viewport:is([data-detail="ids"], [data-detail="map"]) #world[data-process-scope=":model"] .note-hit {
+  padding-inline: 5px;
+}
+#viewport:is([data-detail="ids"], [data-detail="map"]) #world[data-process-scope=":model"] .note-id {
+  display: block;
+  font-size: var(--process-model-id-size, 36px);
+  text-align: center;
+  max-width: 100%;
+}
 #viewport[data-detail="ids"] #world[data-board-view="process"] .actor-icon { visibility: hidden; }
 #world[data-board-view="process"] .note.outside-focus .actor-icon { visibility: hidden; }
 
