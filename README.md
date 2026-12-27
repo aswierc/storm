@@ -36,7 +36,7 @@ Open `board.html` directly from disk. The board is read-only and works offline. 
 | `F` | Toggle Focus |
 | `Esc` | Clear selection |
 
-Swimlanes share a timeline based on explicit steps. The layout places directly linked cards near one another within the same step and lane where space permits. In Overview, cards without a step stay in grouped **Backlog** space. Big Picture and Process place explicitly linked cards near timeline anchors and mark these cards with dashed borders. Discovery uses thematic frames and Context maps explicit links between bounded contexts. View preferences can be restored after refresh when the browser permits storage for local files.
+Swimlanes share a timeline based on explicit steps. The layout places directly linked cards near one another within the same step and lane where space permits. In Overview, cards without a step stay in grouped **Backlog** space. Big Picture places explicitly linked cards near timeline anchors and marks these cards with dashed borders. Discovery uses thematic frames and Context maps explicit links between bounded contexts. View preferences can be restored after refresh when the browser permits storage for local files.
 
 ## Try the [sample](examples/term-deposit.json)
 
@@ -52,6 +52,16 @@ python3 skills/domain-discovery/scripts/workshop.py architecture/term-deposit/mo
 Open `architecture/term-deposit/board.html`, click **H1** and try this prompt.
 
 > $design-level Resume architecture/term-deposit/model.json at H1. What if the holder requests a payout as renewal begins?
+
+## Process Level
+
+Generate the [fictional transaction assignment example](examples/transaction-assignment.json) in a workshop folder using `skills/process-level/scripts/workshop.py`. Open the generated `board.html` at `#process`. Follow the flow from the information and employee's decision to the assignment, its possible outcomes, and the policy that refreshes suggestions.
+
+Process maps connected fragments left to right from the model's directed links. Steps and named lanes help organize the result. Shared actors, policies, and other cards appear once with all recorded connections available. Partial flows stay on the canvas. Use **Backlog** for disconnected material. Resolved Hot Spots are hidden by default. Change the filter, search for a card, or follow its link from the inspector to review it.
+
+Use **Flow** to see process links, **Selection** for links around a selected card, **All** for every recorded link between visible cards, and **Off** to hide arrows. Legacy links can omit `relation`. The board derives flow categories from specific pairs of card types, such as actor → command and event → policy. Untyped event → event links show a neutral directed reference, and `precedes` denotes chronology alone. Explicit `relation` values describe the model author's intent. Labels remain descriptive text.
+
+Run `python3 skills/process-level/scripts/workshop.py <model.json> --audit-process` for an advisory review. It reports structural gaps, disconnected fragments sharing a lane, possible missing policy triggers among outcomes of the same command, and flow paths that run against numbered steps. The facilitator checks the business meaning of each warning and reviews whether confirmed triggers recur in other scenarios.
 
 ## Design Level
 

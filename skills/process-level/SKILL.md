@@ -1,6 +1,6 @@
 ---
 name: process-level
-description: "Use for Process Level EventStorming to trace one event to its command, actor or policy."
+description: "Use for Process Level EventStorming to trace complete business flows, decisions, actors, and policies."
 metadata:
   author: aswierc
   tags: "eventstorming, commands, policies"
@@ -8,35 +8,20 @@ metadata:
 
 # Process Level
 
-## Purpose
+Follow the [workshop guide](references/workshop.md). Read the current `model.json` and reuse confirmed Big Picture events, roles, IDs, and links. Work at stage `process-level`. Pick one business scenario and agree on its starting point and expected end state. Ask one open question per turn, then wait. Skip questions the participant has already answered.
 
-Trace a single outcome back to the intent, decision maker and information they relied on.
+## Trace the scenario
 
-## Prerequisites
+1. Start from an event and identify what immediately caused it. Trace the flow forward as well. Check which actions the event triggers and where each path reaches a stable outcome.
+2. Name each command in the imperative and each event in the past tense. Identify who initiates the command, who decides, and who executes it. Use the same actor card for the same business role and link it to each command the role can initiate.
+3. Capture the information a role or policy uses to decide as a read model. Link it to the relevant actor, command, or policy. Record accepted outcomes, important alternatives, refusals, and cases that end without a change. Use link labels or card notes for conditions.
+4. For each policy, identify every confirmed triggering event, the condition, timing if relevant, and the resulting command. For scheduled work, record the time event and policy when supported. For external systems, distinguish the outside fact, delivery, and local effect.
+5. Link each recorded dependency in its known direction. Use `relation` to distinguish a trigger, result, input, or known sequence from a supporting link. Keep uncertain claims proposed or disputed. Record unresolved causes and outcomes as Hot Spots. Defer aggregate design.
 
-Follow the [workshop guide](references/workshop.md). Use stage `process-level`. Choose one event or a slice of the timeline.
+After each material decision, update the cards and links in the shared model. Review the impact on previously explored scenarios and add each link supported by confirmed findings. Regenerate with [workshop.py](scripts/workshop.py) and include relevant IDs and the open issue in `focus`.
 
-## Instructions
+## Review before finishing
 
-1. Show the selected event by ID and wording. Otherwise take the first unexplored event in scope or ask for one. Preserve existing links.
-2. Ask one question at a time and wait. Start with the immediate trigger. In practice mode, let the participant name the command and role first.
-3. Link only supported steps. An `actor` requests a `command` (imperative). It may yield an `event` (past tense), be refused or change nothing. Separate authority from execution.
-4. For automation, link the triggering event to a `policy` and the policy to its command. Establish the condition and any deadline. Add a `read-model` only for information used in that decision.
-5. For an `external` source, separate the outside fact, delivery and local effect. Ask what becomes true on receipt.
-6. Replay the fragment. Save path, ID and open issue in `focus`. Move on only once understood or parked.
+Replay the scenario along its paths, including refusal and no-change cases. Run `python3 <skill-dir>/scripts/workshop.py <model.json> --audit-process` to find missing links and conflicts with recorded steps. Review warnings with the participant. Independently check whether each policy has all confirmed triggers it should apply to across scenarios. Park unresolved points and save the resume position.
 
-## Examples
-
-Holder → Change payout account → Payout account changed. Policy — when the account changes, if a payout is pending, request a review.
-
-## Limitations
-
-Never invent a human for a timer or a command for a passive observation. Defer aggregate design.
-
-## Available Scripts
-
-Use `scripts/workshop.py` to validate the model and render the decision flow.
-
-## Troubleshooting
-
-“Rate published” describes an outside fact. Ask what, if anything, the recipient must do next.
+For example, a deposit holder uses the current instruction to decide whether to change their payout account. If a payout is pending when the account changes, a policy can request a review.
