@@ -1,4 +1,4 @@
 interface:
   display_name: "EventStorming · Process Level"
-  short_description: "Trace decisions and triggers one event at a time"
-  default_prompt: "Use $process-level to explore one event at a time and identify who made each decision."
+  short_description: "Trace decisions and triggers in one business scenario"
+  default_prompt: "Use $process-level to explore one business scenario and identify who made each decision."

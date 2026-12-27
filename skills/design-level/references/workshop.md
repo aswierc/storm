@@ -2,45 +2,57 @@
 
 ## Each turn
 
-- Default to English. Honor language requests and preserve existing terms. In practice mode, let the participant try first, then explain corrections.
-- Capture all new facts, even out of order. Separate AS-IS and TO-BE by lane or model. Code only shows current behavior.
-- Save changes before asking. Show just the changed cards and links with IDs and status. Ask **one open question** about the most important gap, then wait. Skip known answers. Test vague claims with a concrete case.
-- Turn unknowns into open Hot Spots. Park skipped topics with any named owner and move on. For conflicts, keep both accounts, flag disputed claims and revisit dependent links and decisions.
+- Default to English. Honor language requests and preserve the participant's terms. In practice mode, let the participant try first.
+- Record evidence as it arrives. Separate current practice from proposals in distinct scenarios or models. Cite sources for confirmed facts. Code is evidence of current behavior.
+- Show the changed IDs and statuses. Ask one open question about the most important gap, then wait. Skip known answers and test vague claims with a concrete case.
+- Turn unresolved questions into open Hot Spots. For conflicts, keep both accounts, flag disputed claims, and revisit dependent scenarios and decisions.
 
 ## Save and resume
 
-Use the supplied model or `architecture/<topic>/model.json`. If several fit, ask which. If none exists, start from the story. Read before editing and merge intervening changes. Only update the selected model and its generated views. Keep workshops local unless explicitly asked to share. Produce architecture documentation only.
+Use the supplied model or `architecture/<topic>/model.json`. Read it before editing and merge intervening changes. Update only the selected workshop and its generated views. Keep workshop material local unless the participant asks to share it.
 
-Include relevant IDs as separate words in `focus` (e.g. `Renewal · E1 · H1`) to link to cards. Save the pending question in `next` (empty when complete). Resume there. Switch stages only on request. Store unfinished work in `paused`, keyed by stage, e.g. `{"process-level":"E1 · Who decides?"}`. Remove a reminder when resumed.
+Include relevant definition, scenario, and occurrence IDs as separate words in `focus`, for example `Renewal · S1 · O12 · E1`. Record the pending question in `next` and leave it blank when complete. Switch stages only on request. Store unfinished work in `paused`, keyed by stage. Remove a reminder when resumed.
 
-After changes run `python3 <skill-dir>/scripts/workshop.py <model.json>` (Python 3.9+, standard library). Add `--check` to validate only. Fix validation errors and retry. Verify `board.html` and `model.md`, then share the first board. Without Python, keep JSON and show a text board.
+Run `python3 <skill-dir>/scripts/workshop.py <model.json> --check` to validate. Drop `--check` to generate `board.html` and `model.md`. These commands use the shared Storm runtime with Python 3.9 or later. Use `--no-board` to write the Markdown view without a renderer. If the runtime is unavailable, preserve the JSON and show a text view. Renderers can consume the same validated JSON.
 
-On pause, export or completion, give decisions, open issues, resume point and files. End the turn there. Without storage, say so, track changes in chat and return full JSON at handoff.
+On pause, export, or completion, summarize decisions, open issues, resume point, and files. Without storage, track changes in chat and return the full JSON at handoff.
 
-## Read the board
+## Model v2
 
-Open `board.html` directly from disk. Drag the background to pan, pinch to zoom, and select cards for details and connections. Use **Workshop focus** to jump to relevant IDs. Switch among the stage views using the top navigation. Use **Show in** to find the same card in another view and **Copy link** to return to its location. In **Overview**, cards without an explicit step stay in **Backlog**. In **Big Picture**, some appear near related timeline cards with dashed borders. **Process** arranges directed flows from the recorded links, including fragments with no steps. Refresh the board after each update to see new cards. View settings are kept separately when browser storage is available.
+Start new workshops with version 2. Existing v1 workshops can continue as-is. Use `--migration-preview` to review an existing model and `--migrate-v2 --output <new-file>` to create a separate v2 copy. Establish scenarios, shared meanings, and stages of discovery with the participant.
 
-## Model v1
-
-Format example only. Never import sample facts.
+A minimal model for a new workshop has the following shape.
 
 ```json
 {
-  "version": 1, "title": "Term deposit renewal", "stage": "domain-discovery",
-  "focus": "E1", "next": "When does the choice become final?",
-  "cards": [
-    {"id":"E1","kind":"event","text":"Renewal instruction recorded","status":"confirmed","source":"Holder interview","step":1},
-    {"id":"H1","kind":"hotspot","text":"Cutoff for changes","status":"open"}
-  ],
-  "links": [{"from":"H1","to":"E1","label":"concerns","status":"confirmed"}]
+  "version": 2,
+  "title": "Term deposit renewal",
+  "stage": "domain-discovery",
+  "focus": "",
+  "next": "",
+  "cards": [],
+  "links": [],
+  "scenarios": [],
+  "occurrences": [],
+  "connections": [],
+  "refinements": []
 }
 ```
 
-- Stages — `domain-discovery`, `big-picture`, `process-level`, `design-level`, `context-mapping`.
-- Cards require `id` (stable, unique, `[A-Za-z][A-Za-z0-9_-]*`), `kind`, `text`, `status`. Optional fields are `source`, `note`, `lane` and `step` (positive integer for known order).
-- Reuse the same `lane` name across a scenario. Each swimlane shares the same step columns. Omit `step` when order is unknown. Those cards appear in the Overview Backlog.
-- Use these ID prefixes for new cards. Keep existing IDs. E `event`, H `hotspot`, R `requirement`, T `term`, A `actor`, C `command`, P `policy`, V `read-model`, X `external`, G `aggregate`, I `invariant`, B `context`, D `decision`.
-- Links require existing IDs, a precise label and independent status as shown. Avoid duplicates. Sequence alone never proves causation.
-- Use the optional link field `relation` when the dependency is known. `initiates` records who or what starts a command, `produces` names a resulting event or state, `triggers` connects a cause to the response it starts, and `informs` identifies input to a decision. `precedes` records order alone, `constrains` records a rule or limit, and `concerns` records what supporting material is about. Keep any condition or rationale in the label or note. Existing version 1 links can omit the field.
-- Use `confirmed` for evidence (cite a brief non-sensitive source on cards), `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers (explain in `note`), `superseded` for replacements (link both cards). Silence never confirms a proposal.
+- **Card** records a stable `id`, `kind`, `text`, and `status`. Add a `definition`, `source`, and `note` when known. Set `originStage` for newly discovered concepts. Include `contextId` when ownership by a known context is established. Use `bigPicture` to explicitly include or exclude a definition on the Big Picture timeline. Legacy definition `lane` and `step` are available for the global timeline.
+- **Scenario** records `id`, `name`, `stage`, and `status`. Describe the story with `description`, `preconditions`, and `expectedOutcome`. Use `variant` (`main`, `alternative`, `exception`, `correction`, or `continuation`) and `relatedScenarioIds` to record relationships established in the workshop.
+- **Occurrence** records `id`, `cardId`, and `scenarioId`. Store local `step`, `lane`, `example` (an object), `status`, or `note` here. Reuse the same card ID for repeated actions with the same meaning. Give each action its own occurrence ID.
+- **Links** connect definition IDs. **Connections** connect occurrence IDs within one scenario. Both use `from`, `to`, `label`, `status`, and optional `relation`. Record shared dependencies only when established across contexts or scenarios where they apply. Record conditions in the label or an occurrence note.
+- **Refinement** records `id`, `parentCardId`, and `status`. Identify a scenario with `scenarioId`, a set of definitions with `childCardIds`, or selected actions with `childOccurrenceIds`. A scenario on its own describes the full path. Record alternatives as separate refinements. Record chronology and causality as explicit connections.
+
+Use unique IDs matching `[A-Za-z][A-Za-z0-9_-]*`. Keep existing IDs. Suggested new prefixes are E event, H hotspot, R requirement, T term, A actor, C command, P policy, V read-model, X external, G aggregate, I invariant, B context, D decision, S scenario, O occurrence, and F refinement.
+
+Valid stages are `domain-discovery`, `big-picture`, `process-level`, `design-level`, and `context-mapping`. Use `confirmed` for evidence, `proposed` for interpretations, `open` for unknowns, `disputed` for conflicts, `resolved` for answers, and `superseded` for replacements.
+
+Known link relations are `initiates`, `produces`, `triggers`, `informs`, `precedes`, `constrains`, and `concerns`. A step starts at 1 and records known sequence within its scope. A lane describes placement. A scenario describes a business case.
+
+Use `--impact <card-id>` before changes to a shared definition or its dependencies. Check dependent scenarios with the participant before confirming the revised meaning.
+
+## Read the board
+
+Open `board.html` from disk. Drag to pan, pinch to zoom, and select cards for details. Use **Workshop focus** to resume. In **Process**, choose **All processes**, an individual scenario, or **Process Model**. Follow **Used in** and refinement links from the inspector to compare details. Use **Show in** to switch views and **Copy link** to share a precise position in a local copy. Refresh after regenerating.

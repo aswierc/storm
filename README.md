@@ -1,86 +1,90 @@
 # Storm
 
-Five EventStorming skills for AI agents. Your agent asks one question at a time and updates a shared board.
+Five EventStorming skills for AI-assisted workshops. Keep a shared model of business definitions, then explore concrete scenarios, decisions, and context boundaries from the same workshop.
 
 ## Install
 
-Run `npx skills add aswierc/storm` in your project or copy complete [skill folders](skills/) into your agent’s skills directory. The board requires Python 3.9+.
+Storm requires Python 3.9 or later and uses the standard library. Run the installer from a checkout.
 
-## Usage
+```sh
+python3 tools/install_skills.py --dest ~/.codex/skills
+```
+
+Name individual skills at the end of the command to install a subset. Add `--prefix aswierc-storm-` to use names such as `$aswierc-storm-process-level`. The installer puts one shared runtime in the target directory under `.storm-runtime`. Add `--no-board` to skip installing the HTML renderer.
+
+For an existing installation, use the same destination and prefix. The installer preserves unrelated files and reports conflicts with local edits. To upgrade v1 folders copied before this installer, move those folders to a backup location outside the skills directory or choose a fresh destination.
+
+Skills installed separately, including with `npx skills add aswierc/storm`, can use the runtime in a separate checkout. Set `STORM_HOME` to the absolute path of that checkout before running their `scripts/workshop.py` launcher. The model format remains available to other renderers. Use `--no-board` on the workshop command to generate just Markdown.
+
+## Run a workshop
 
 Start at any stage. Reuse the same `model.json` when switching skills.
 
-- [`$domain-discovery`](skills/domain-discovery/SKILL.md) Interview me about term deposit renewals.
-- [`$big-picture`](skills/big-picture/SKILL.md) Map renewal and payout as separate paths.
-- [`$process-level`](skills/process-level/SKILL.md) Trace the first event back to its trigger.
-- [`$design-level`](skills/design-level/SKILL.md) Test whether renewal and payout can both happen.
-- [`$context-mapping`](skills/context-mapping/SKILL.md) Who defines what “renewed” means?
-
-## Board
-
-Open `board.html` directly from disk. The board is read-only and works offline. Regenerate existing v1 workshops with the same command and refresh the browser.
-
-- Switch between **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context** in the top navigation. Each view arranges the same model for a different workshop task and remembers its own camera.
-- Drag empty space to pan, or hold **Space** and drag over a card. Scroll with two fingers to pan. Pinch or use **Ctrl/⌘ + wheel** to zoom around the pointer.
-- Select a card for its full text, source, notes and incoming and outgoing connections. Select a connected ID to jump to that card. Use **Connections** to switch between selection, all and off. Use **Show in** to open the same card in another view, and **Copy link** to share its current location. For local files, recipients can append the fragment (such as `#process/card-E1`) to their own copy’s address.
-- Use **Filters** by card type, status or resolved Hot Spots. Search by card ID or text. Press Enter to cycle through matches, including cards in Overview. Filters preserve card positions. Select the **Timeline** or **Backlog** result count to fit those cards on screen.
-- Expand **Workshop focus** to read the next question or jump to its linked cards. Use **Focus** to emphasize the current topic and its direct connections.
-- The board automatically shows less text as you zoom out. On large boards, click the map to jump to an area.
-
-| Key | Action |
+| Skill | Example request |
 | --- | --- |
-| `+` / `−` | Zoom |
+| [Domain Discovery](skills/domain-discovery/SKILL.md) | Interview me about the term deposit renewal process. |
+| [Big Picture](skills/big-picture/SKILL.md) | Map renewal and payout on the timeline. |
+| [Process Level](skills/process-level/SKILL.md) | Trace a partial payment and compare its outcome with a full payment. |
+| [Design Level](skills/design-level/SKILL.md) | Explore the rules and consistency required for both outcomes. |
+| [Context Mapping](skills/context-mapping/SKILL.md) | Who defines what “settled” means in each part of the business? |
+
+A card carries a shared definition. Each occurrence of that card has its own example and local connections within a scenario. Use a refinement to link a broad outcome to a detailed path. See the [model reference](docs/model.md) for all fields and validation rules. Existing v1 models remain supported.
+
+Copy the [fictional payment settlement model](examples/payment-settlement.json) to a fresh workshop folder and generate its board.
+
+```sh
+mkdir -p architecture/payment-settlement
+cp -n examples/payment-settlement.json architecture/payment-settlement/model.json
+python3 storm/workshop.py architecture/payment-settlement/model.json
+```
+
+The same command is available through each installed skill's `scripts/workshop.py`. Open the generated `board.html` directly from disk. All controls run offline.
+
+## Explore the board
+
+Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture uses an explicit timeline. Design groups commands, outcomes, and invariants around aggregate boundaries. Context groups definitions by their established context.
+
+In **Process**, choose a perspective.
+
+- **All processes** places each scenario in its own frame. Open a frame to isolate its geometry and read the preconditions and outcome.
+- **Scenario** shows the recorded occurrences and links in one case. A repeated action shares its card definition and has a distinct position and example.
+- **Process Model** shows definitions and recorded general dependencies. Explore **Used in** to find concrete examples.
+
+Select a card to inspect its definition, examples, dependencies, and refinements. Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append the fragment, such as `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
+
+| Key or gesture | Action |
+| --- | --- |
+| Drag, Space + drag, or two-finger scroll | Pan |
+| Pinch, Ctrl/⌘ + wheel, or `+` / `−` | Zoom |
 | `1` / `2` / `0` | Fit board / fit selection / reset view |
 | `/` | Search |
 | `Enter` / `Shift + Enter` | Next / previous search result |
-| `F` | Toggle Focus |
-| `Esc` | Clear selection |
+| `F` / `Esc` | Toggle Focus / clear selection |
 
-Swimlanes share a timeline based on explicit steps. The layout places directly linked cards near one another within the same step and lane where space permits. In Overview, cards without a step stay in grouped **Backlog** space. Big Picture places explicitly linked cards near timeline anchors and marks these cards with dashed borders. Discovery uses thematic frames and Context maps explicit links between bounded contexts. View preferences can be restored after refresh when the browser permits storage for local files.
+## Audit, impact, and migration
 
-## Try the [sample](examples/term-deposit.json)
-
-From the repository root, use a fresh workshop folder.
+From the repository root, run one of these commands with your workshop model.
 
 ```sh
-mkdir -p architecture/term-deposit
-cp -n examples/term-deposit.json architecture/term-deposit/model.json
-python3 skills/domain-discovery/scripts/workshop.py architecture/term-deposit/model.json --check
-python3 skills/domain-discovery/scripts/workshop.py architecture/term-deposit/model.json
+python3 storm/workshop.py architecture/payment-settlement/model.json --check
+python3 storm/workshop.py architecture/payment-settlement/model.json --audit-process --scenario S1
+python3 storm/workshop.py architecture/payment-settlement/model.json --impact E8
+python3 storm/workshop.py architecture/payment-settlement/model.json --compare architecture/payment-settlement/previous.json
+python3 storm/workshop.py architecture/term-deposit/model.json --migration-preview
+python3 storm/workshop.py architecture/term-deposit/model.json --migrate-v2 --output architecture/term-deposit/model-v2.json
 ```
 
-Open `architecture/term-deposit/board.html`, click **H1** and try this prompt.
-
-> $design-level Resume architecture/term-deposit/model.json at H1. What if the holder requests a payout as renewal begins?
-
-## Process Level
-
-Generate the [fictional transaction assignment example](examples/transaction-assignment.json) in a workshop folder using `skills/process-level/scripts/workshop.py`. Open the generated `board.html` at `#process`. Follow the flow from the information and employee's decision to the assignment, its possible outcomes, and the policy that refreshes suggestions.
-
-Process maps connected fragments left to right from the model's directed links. Steps and named lanes help organize the result. Shared actors, policies, and other cards appear once with all recorded connections available. Partial flows stay on the canvas. Use **Backlog** for disconnected material. Resolved Hot Spots are hidden by default. Change the filter, search for a card, or follow its link from the inspector to review it.
-
-Use **Flow** to see process links, **Selection** for links around a selected card, **All** for every recorded link between visible cards, and **Off** to hide arrows. Legacy links can omit `relation`. The board derives flow categories from specific pairs of card types, such as actor → command and event → policy. Untyped event → event links show a neutral directed reference, and `precedes` denotes chronology alone. Explicit `relation` values describe the model author's intent. Labels remain descriptive text.
-
-Run `python3 skills/process-level/scripts/workshop.py <model.json> --audit-process` for an advisory review. It reports structural gaps, disconnected fragments sharing a lane, possible missing policy triggers among outcomes of the same command, and flow paths that run against numbered steps. The facilitator checks the business meaning of each warning and reviews whether confirmed triggers recur in other scenarios.
-
-## Design Level
-
-Generate the [fictional card settlement example](examples/card-settlement.json) in a workshop folder using `skills/design-level/scripts/workshop.py`. Open the generated `board.html` at `#design`.
-
-Design arranges command inputs, business rules and invariants, aggregate cards, and output events from left to right. A command and outcome share a row when a directional link connects them. Storm uses the card types and endpoints of recorded links and displays their labels as written. For example, command → aggregate places an input, aggregate → event places an output, and event → policy → command can place a policy between aggregates. A requirement linked from a command or aggregate can appear as a business rule.
-
-Before aggregates are known, Design groups commands with their linked rules and outcomes. Shared cards appear once. Expand **Unassigned** from the navigation controls to inspect material without a clear placement. Aggregate frames show responsibility boundaries. Use **Context** for bounded contexts.
+The audit reports missing steps in the recorded process and chronology conflicts within each scope. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.
 
 ## Develop
 
-Edit the shared board files in `skills/big-picture/` and synchronize the other standalone skills before testing.
+`storm/` contains the data model, validation, CLI, and analysis. `board/` is the optional HTML renderer. It projects the same model into views before applying layout. Each skill ships its workshop instructions and a launcher for that shared runtime.
 
 ```sh
 python3 tools/sync_board.py
+python3 tools/sync_board.py --check
 python3 -B -m unittest discover -s tests -v
+node tests/board_browser.cjs
 ```
 
-To exercise the generated board in a browser, make Playwright and its Chromium
-browser available in your development environment, then run
-`node tests/board_browser.cjs`. Set `STORM_TEST_BROWSER` to use an existing
-Chromium executable. The check opens a temporary workshop offline.
+The browser tests require Playwright and Chromium in the development environment. Set `STORM_TEST_BROWSER` to use an existing executable. The tests open temporary workshop boards offline.

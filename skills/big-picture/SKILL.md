@@ -18,11 +18,11 @@ Follow the [workshop guide](references/workshop.md). Use stage `big-picture`. St
 
 ## Instructions
 
-1. Reuse events and Hot Spots. If empty, ask for one meaningful event. Accept facts in any order. Split distinct outcomes and check apparent synonyms before merging.
-2. Trace one case. Assign known `step` values, sharing a step for concurrent events. Leave uncertain order unset. Use `lane` for alternative paths.
+1. Reuse shared event definitions and Hot Spots. Accept facts in any order. Split distinct outcomes and check potential synonyms against their business meaning. Record `originStage: "big-picture"` for newly discovered v2 definitions.
+2. Trace one case. Assign known `step` values and share a step for concurrent events. Leave uncertain order unset. Use `lane` for presentation. In v2, record examples and their local placement as occurrences in an explicit Big Picture scenario.
 3. Link a Hot Spot to each gap, conflict or pain point. Ask one question about the most important gap, then wait.
 4. Flag possible pivotal events in `note` when goals, ownership or language shift. Explore what changes.
-5. Replay forward, then work backward from one outcome. Agree on a slice and save the lane and event IDs in `focus`.
+5. Replay forward, then work backward from one outcome. Save the selected slice and its IDs in `focus`. Inspect existing refinements and scenarios when available. Set `bigPicture: true` on a later-stage definition when participants want it on this timeline.
 
 ## Examples
 
@@ -34,7 +34,7 @@ Keep existing commands and aggregates off this view. A handoff alone cannot esta
 
 ## Available Scripts
 
-Use `scripts/workshop.py` to validate the model and render the timeline.
+Use `scripts/workshop.py` with the shared runtime to validate the model and render the timeline.
 
 ## Troubleshooting
 

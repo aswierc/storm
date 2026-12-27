@@ -19,9 +19,9 @@ Follow the [workshop guide](references/workshop.md). Use stage `domain-discovery
 ## Instructions
 
 1. Identify who is affected and why. For a topic alone, ask “Can you walk me through the last time this happened?” For a new service, start with the desired outcome.
-2. Follow the story from trigger to outcome. After each answer, add past facts as `event`, goals and rules as `requirement`, local meanings as `term`, and gaps as `hotspot`.
+2. Follow the story from trigger to outcome. Capture past facts as `event`, goals and rules as `requirement`, local meanings as `term`, and gaps as `hotspot`. Read the existing definitions before adding cards. Ask about possible synonyms and conflicting meanings in context. Record each source and mark new v2 cards with `originStage: "domain-discovery"`.
 3. Show the changes. Ask one question and wait. Probe a vague word or challenge “always” with one in-scope counterexample.
-4. Read back the needs, separating current practice from desired changes. Invite corrections. Let the participant choose the next stage.
+4. Read back the needs. Keep separate accounts of current practice and desired changes. Record a named scenario when a participant can describe a concrete case. Invite corrections and let the participant choose the next stage.
 
 ## Examples
 
@@ -33,7 +33,7 @@ Defer commands, aggregates and implementation. Keep intentions separate from out
 
 ## Available Scripts
 
-Use `scripts/workshop.py` to validate the model and render the interview notes.
+Use `scripts/workshop.py` with the shared runtime to validate the model and render the interview notes.
 
 ## Troubleshooting
 
