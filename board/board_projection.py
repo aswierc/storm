@@ -5,6 +5,7 @@ from dataclasses import asdict
 from math import ceil, sqrt
 
 from board_layout import _neighbors, stage_layouts
+from process_audit import flow_kind
 from process_layout import ProcessLayout, process_layout
 from scenario import ScenarioIndex, refinement_children
 from vocabulary import STAGES
@@ -15,6 +16,29 @@ FRAME_INSET = 12
 FRAME_HEADER = 40
 FRAME_MIN_WIDTH = 260
 FRAME_MIN_HEIGHT = 96
+
+
+def project_process_model(model, scenario_index):
+    """Select the definitions and confirmed links of the general process."""
+    kinds = {key: card["kind"] for key, card in scenario_index.cards.items()
+             if card["status"] != "superseded"}
+    confirmed = [edge for edge in model["links"] if edge["status"] == "confirmed"]
+    active = {edge[field] for edge in confirmed if flow_kind(edge, kinds) == "flow"
+              for field in ("from", "to")}
+    supporting = set()
+    for edge in confirmed:
+        source, target = edge["from"], edge["to"]
+        if kinds.get(source) in {"requirement", "hotspot"} and target in active:
+            supporting.add(source)
+        if kinds.get(target) in {"requirement", "hotspot"} and source in active:
+            supporting.add(target)
+
+    selected = active | supporting
+    # Definition placement belongs to the workshop timeline. Use only the
+    # general process links to place these notes.
+    cards = [{field: value for field, value in card.items() if field not in {"step", "lane"}}
+             for key, card in scenario_index.cards.items() if key in selected]
+    return cards, [edge for edge in confirmed if edge["from"] in selected and edge["to"] in selected]
 
 
 def _big_picture_cards(cards, index):
@@ -101,10 +125,13 @@ def project_board(model):
         "stageLabels": {key: name for key, (name, _) in STAGES.items()},
     }
 
-    process_links = [edge for edge in links if edge["status"] == "confirmed"] if scenarios else None
+    process_plan = None
+    if scenarios:
+        process_cards, process_links = project_process_model(model, index)
+        process_plan = process_layout(process_cards, process_links, _neighbors(process_links), include_requirements=True)
     assignments = {card["id"]: card["contextId"] for card in cards if "contextId" in card}
     views = stage_layouts(cards, links, big_picture_cards=_big_picture_cards(cards, index),
-                          general_process_links=process_links, context_assignments=assignments)
+                          process_plan=process_plan, context_assignments=assignments)
     if not scenarios:
         return views, metadata
 

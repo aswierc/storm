@@ -255,9 +255,10 @@ def _reaches(source, target, outgoing):
     return False
 
 
-def process_layout(entries, links, neighbors, *, scenario=False):
+def process_layout(entries, links, neighbors, *, scenario=False, include_requirements=False):
     """Lay out one process projection, keeping occurrences separate."""
-    cards = {card["id"]: card for card in entries if scenario or card["kind"] in BACKLOG_GROUPS}
+    backlog_groups = dict(BACKLOG_GROUPS, requirement="Requirements") if include_requirements else BACKLOG_GROUPS
+    cards = {card["id"]: card for card in entries if scenario or card["kind"] in backlog_groups}
     kinds = {key: card["kind"] for key, card in cards.items()}
     flow = {index: kind for index, edge in enumerate(links) if (kind := flow_kind(edge, kinds))}
     incoming, outgoing = defaultdict(set), defaultdict(set)
@@ -349,7 +350,7 @@ def process_layout(entries, links, neighbors, *, scenario=False):
     resolved_offset = 0
     if parked:
         backlog_y = shelf_top
-        shelf = _frame_layout([(label, parked[kind]) for kind, label in BACKLOG_GROUPS.items()], neighbors)
+        shelf = _frame_layout([(label, parked[kind]) for kind, label in backlog_groups.items()], neighbors)
         y_offset = shelf_top + HEADING
         positions.update({key: (x, y + y_offset) for key, (x, y) in shelf.positions.items()})
         sizes.update(dict.fromkeys(shelf.positions, (CARD_W, CARD_H)))

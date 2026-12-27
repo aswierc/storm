@@ -345,8 +345,7 @@ def _boundary_groups(cards, neighbors, root_kind, unassigned_labels, shared_labe
             + [(label, loose[kind]) for kind, label in unassigned_labels.items() if label])
 
 
-def stage_layouts(cards, links, *, big_picture_cards=None, general_process_links=None,
-                  context_assignments=None):
+def stage_layouts(cards, links, *, big_picture_cards=None, process_plan=None, context_assignments=None):
     """Build geometry for definition views."""
     from design_layout import design_layout
     from process_layout import process_layout
@@ -354,8 +353,8 @@ def stage_layouts(cards, links, *, big_picture_cards=None, general_process_links
     neighbors = _neighbors(links)
     if big_picture_cards is None:
         big_picture_cards = cards
-    process_links = links if general_process_links is None else general_process_links
-    process_neighbors = neighbors if process_links is links else _neighbors(process_links)
+    if process_plan is None:
+        process_plan = process_layout(cards, links, neighbors)
     context_groups = CONTEXT_GROUPS
     if context_assignments:
         context_groups = dict(CONTEXT_GROUPS, **{card["kind"]: None for card in cards
@@ -365,7 +364,7 @@ def stage_layouts(cards, links, *, big_picture_cards=None, general_process_links
         "overview": _timeline_layout(cards, neighbors, {}),
         "discovery": _frame_layout(_discovery_groups(cards), neighbors),
         "big-picture": _event_timeline(big_picture_cards, neighbors, {"event", "hotspot"}, {"event"}),
-        "process": process_layout(cards, process_links, process_neighbors),
+        "process": process_plan,
         "design": design_layout(cards, links, neighbors),
         "context": _frame_layout(_boundary_groups(
             cards, neighbors, "context", context_groups, "Linked to multiple contexts", "Context",
