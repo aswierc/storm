@@ -244,13 +244,14 @@ def render(model: dict) -> str:
 {'<h2>Next step</h2><p>' + next_step + '</p>' if next_step else ''}
 {jump}</div></details>"""
     payload = json.dumps({"cards": cards, "links": model["links"], "focusIds": focus_ids,
-                          "kinds": KINDS, "statuses": STATUS, "viewNames": VIEWS,
+                          "kinds": KINDS, "statuses": STATUS, "viewNames": VIEWS, "stage": model["stage"],
                           "views": {key: asdict(value) for key, value in views.items()}, **projections})
     # The payload is inert and '<' cannot begin a closing script tag in raw text.
     payload = payload.replace("<", r"\u003c")
     script = "\n".join((_ASSETS / asset).read_text(encoding="utf-8")
-                       for asset in ("registry.js", "views.js", "viewport.js", "connections.js", "selection.js", "controls.js"))
-    style = (_ASSETS / "board.css").read_text(encoding="utf-8")
+                       for asset in ("registry.js", "views.js", "viewport.js", "connections.js",
+                                     "design.js", "selection.js", "controls.js"))
+    style = "\n".join((_ASSETS / asset).read_text(encoding="utf-8") for asset in ("board.css", "design.css"))
     digest = b64encode(sha256(script.encode()).digest()).decode()
     empty = "No cards match these filters." if cards else "This board is empty."
     return f"""<!doctype html>

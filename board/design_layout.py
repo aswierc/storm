@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from math import ceil, sqrt
 
 from board_layout import CARD_H, CARD_W, Layout, _frame_layout
+from command_design import is_aggregate_candidate
 
 NOTE = (146, 108)
 AGGREGATE = (178, 126)
@@ -210,7 +211,7 @@ def _bridges(cards, out, incoming, owners, root_order):
     return lanes, chosen
 
 
-def design_layout(entries, links, neighbors):
+def design_layout(entries, links, neighbors, *, strict_responsibilities=False):
     cards = {card["id"]: card for card in entries if card["kind"] in DESIGN_KINDS}
     role_sizes = {"aggregate": AGGREGATE, "actor": ACTOR, "requirement": RULE,
                   "invariant": RULE, "read-model": RULE, "policy": POLICY}
@@ -223,9 +224,14 @@ def design_layout(entries, links, neighbors):
     out, incoming = defaultdict(set), defaultdict(set)
     for edge in links:
         source, target = edge["from"], edge["to"]
-        if source in cards and target in cards and source != target:
-            out[source].add(target)
-            incoming[target].add(source)
+        if source not in cards or target not in cards or source == target:
+            continue
+        source_card, target_card = cards[source], cards[target]
+        if (strict_responsibilities and source_card["kind"] == "command" and target_card["kind"] == "aggregate"
+                and not is_aggregate_candidate(edge, source_card, target_card)):
+            continue
+        out[source].add(target)
+        incoming[target].add(source)
 
     roots = [key for key, card in cards.items() if card["kind"] == "aggregate"]
     draft = not roots

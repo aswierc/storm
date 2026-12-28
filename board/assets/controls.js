@@ -25,6 +25,7 @@
   const relationMode = find("connection-mode");
   const backlogToggle = find("toggle-backlog");
   const settingsKey = "storm:tools:v1:" + location.pathname;
+  const processFilterKey = settingsKey + ":process:" + window.stormData.stage;
   const definitionText = new Map([...definitions.values()].map(card => [card.id,
     [card.id, card.text, card.definition, card.source, card.note, card.lane].filter(Boolean).join(" ")
   ]));
@@ -46,6 +47,8 @@
   let timelineIds = [];
   let backlogIds = [];
   let matchingBacklogIds = [];
+  let filterScope = "shared";
+  const filtersByScope = new Map();
 
   function countOf(count, singular, plural) {
     return count + " " + (count === 1 ? singular : plural);
@@ -65,6 +68,26 @@
       minimap: document.querySelector(".minimap").open,
       backlogCollapsed,
     })));
+  }
+
+  function rememberFilters() {
+    const filters = {kind: kind.value, state: state.value};
+    filtersByScope.set(filterScope, filters);
+    if (filterScope !== "shared") {
+      storage(() => localStorage.setItem(processFilterKey + ":" + filterScope, JSON.stringify(filters)));
+    }
+  }
+
+  function restoreFilters() {
+    const scope = views.filterScope();
+    if (scope === filterScope) return;
+    rememberFilters();
+    filterScope = scope;
+    const saved = filtersByScope.get(scope) ?? (scope === "shared" ? null
+      : storage(() => JSON.parse(localStorage.getItem(processFilterKey + ":" + scope)), null));
+    for (const [field, value] of [[kind, saved?.kind], [state, saved?.state]]) {
+      field.value = [...field.options].some(option => option.value === value) ? value : "";
+    }
   }
 
   function setBacklogCollapsed(collapsed) {
@@ -128,7 +151,8 @@
       const inBacklog = parked.has(id);
       const historical = card.kind === "hotspot" && card.status === "resolved";
       const hiddenResolved = hideResolved.checked && historical && !(process && query && resolved.has(id));
-      const matches = filtered(card) && matchesId(id) && !hiddenResolved;
+      const coverage = !views.isProcessModel() || window.stormDesign?.matches(id) !== false;
+      const matches = filtered(card) && matchesId(id) && !hiddenResolved && coverage;
       const forced = revealed.has(id) || focused.has(id);
       if (inBacklog && (matches || forced)) matchingBacklogIds.push(id);
       const hiddenBySectionCollapse = sectionToggle && collapsed && inBacklog;
@@ -222,6 +246,7 @@
 
   function filtersChanged() {
     revealed.clear();
+    rememberFilters();
     applyFilters();
   }
 
@@ -268,6 +293,7 @@
   });
   reset.addEventListener("click", () => {
     search.value = kind.value = state.value = "";
+    if (views.isProcessModel()) window.stormDesign?.reset();
     if (isProcess()) {
       hideResolved.checked = true;
       views.setProcessResolvedHidden(true);
@@ -329,6 +355,7 @@
     for (const id of ids) revealed.add(id);
     applyFilters();
   });
+  document.addEventListener("storm:coverage", filtersChanged);
 
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
@@ -433,6 +460,7 @@
   viewport.addEventListener("storm:view", event => showGuide(event.detail));
   document.addEventListener("storm:board", () => {
     revealed.clear();
+    restoreFilters();
     hideResolved.checked = isProcess() ? views.processResolvedHidden() : hideResolvedElsewhere;
     if (!isDesign() && !isProcess()) setBacklogCollapsed(backlogCollapsed);
     rebuildGuide();

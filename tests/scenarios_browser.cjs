@@ -43,6 +43,9 @@ async function checkScenarios(page, directory, regenerate) {
   const size = () => world.evaluate(element => [Number(element.dataset.width), Number(element.dataset.height)]);
   await page.goto(url + "#process");
   assert.equal(await scope.inputValue(), ":all");
+  assert.equal(await page.locator("#show-scenarios").getAttribute("aria-pressed"), "true");
+  assert.equal(await scope.locator("option").first().innerText(), "All scenarios");
+  assert.equal(await scope.locator('option[value=":model"]').count(), 0);
   assert.equal(await page.locator(".scenario-frame").count(), 5);
   assert.equal(await active.count(), model.occurrences.length);
   assert.match(await count.innerText(), /43 \/ 43 occurrences · 14 definitions/);
@@ -104,7 +107,8 @@ async function checkScenarios(page, directory, regenerate) {
   await hash(page, "#card-E8");
   assert(await page.locator("#card-E8.selected").isVisible());
   await page.goto(url + "#process/card-E8");
-  assert.equal(await scope.inputValue(), ":model");
+  assert(await scope.isHidden());
+  assert.equal(await page.locator("#show-process-model").getAttribute("aria-pressed"), "true");
   assert.equal(await active.count(), 0);
   assert(await page.locator("#card-E8.selected").isVisible());
   assert.equal(await inspector.locator('.used-in a[data-link-card^="O"]').count(), 5);
@@ -142,6 +146,119 @@ async function checkScenarios(page, directory, regenerate) {
   await page.locator("#occurrence-O104.selected").waitFor();
 
   await checkProcessModel(page, directory, regenerate);
+  await checkPerspectives(page, directory, regenerate);
+}
+
+async function checkPerspectives(page, directory, regenerate) {
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const process = page.locator('.board-tabs [data-board-view="process"]');
+  const scenarios = page.locator("#show-scenarios");
+  const general = page.locator("#show-process-model");
+  const dropdown = page.locator("#scenario-view");
+  const kind = page.locator("#kind");
+  const filter = page.locator(".filters summary");
+  const start = "design-level";
+  const designUrl = workshop(directory, "entry-design", {...model, stage: start}, regenerate);
+
+  for (const stage of ["domain-discovery", "big-picture", "process-level", "context-mapping"]) {
+    const url = workshop(directory, "entry-" + stage, {...model, stage}, regenerate);
+    await page.goto(url);
+    await process.click();
+    const preferModel = stage === "context-mapping";
+    await hash(page, preferModel ? "#process/model" : "#process/scenarios");
+    assert.equal(await (preferModel ? general : scenarios).getAttribute("aria-pressed"), "true");
+  }
+
+  await page.goto(designUrl + "#design");
+  assert(await scenarios.isHidden());
+  assert(await general.isHidden());
+  await process.click();
+  await hash(page, "#process/model");
+  assert(await dropdown.isHidden());
+  assert.equal(await general.getAttribute("aria-pressed"), "true");
+  await page.goto(designUrl + "#process/scenario-S3/occurrence-O308");
+  assert(await page.locator("#occurrence-O308.selected").isVisible());
+  assert.equal(await dropdown.inputValue(), "S3");
+  assert.equal(await scenarios.getAttribute("aria-pressed"), "true");
+  await page.goto(designUrl + "#process/model/card-E8");
+  assert(await page.locator("#card-E8.selected").isVisible());
+  assert(await dropdown.isHidden());
+  await page.locator("#close-inspector").click();
+  await hash(page, "#process/model");
+
+  const setCamera = async view => {
+    await page.evaluate(value => window.stormViewport.setView(value, false), view);
+  };
+  const camera = () => page.evaluate(() => window.stormViewport.getView());
+  await filter.click();
+  await kind.selectOption("command");
+  await filter.click();
+  const modelCamera = {x: 41, y: 198, scale: 0.63};
+  await setCamera(modelCamera);
+  await scenarios.click();
+  await hash(page, "#process/scenario-S3");
+  assert.equal(await kind.inputValue(), "", "Process Model filters are scoped");
+  await filter.click();
+  await kind.selectOption("event");
+  await filter.click();
+  const scenarioCamera = {x: 29, y: 191, scale: 0.82};
+  await setCamera(scenarioCamera);
+  await general.click();
+  await hash(page, "#process/model");
+  assert.deepEqual(await camera(), modelCamera);
+  assert.equal(await kind.inputValue(), "command");
+  await page.goBack();
+  await hash(page, "#process/scenario-S3");
+  assert.deepEqual(await camera(), scenarioCamera);
+  assert.equal(await kind.inputValue(), "event");
+  await page.goForward();
+  await hash(page, "#process/model");
+  assert.deepEqual(await camera(), modelCamera);
+
+  await scenarios.click();
+  await hash(page, "#process/scenario-S3");
+  await page.goto(designUrl + "#process");
+  assert.equal(await dropdown.inputValue(), "S3", "The last explicit perspective overrides the stage default");
+  await page.reload();
+  assert.equal(await dropdown.inputValue(), "S3");
+  assert.equal(await kind.inputValue(), "event");
+  assert.equal(await page.locator(".workshop-stage").innerText(), "Design Level");
+
+  await page.goto(designUrl + "#process/scenarios");
+  assert.equal(await dropdown.inputValue(), ":all");
+  await page.locator("#occurrence-O308 .note-hit").click();
+  await hash(page, "#process/scenario-S3/occurrence-O308");
+  const allCamera = await camera();
+  await page.locator('.board-tabs [data-board-view="design"]').click();
+  await hash(page, "#design/card-E8");
+  await page.goBack();
+  await hash(page, "#process/scenario-S3/occurrence-O308");
+  assert.equal(await dropdown.inputValue(), ":all", "Back restores the full scenario page for its selection");
+  assert(await page.locator("#occurrence-O308.selected").isVisible());
+  assert.deepEqual(await camera(), allCamera);
+  await page.goto(designUrl + "#process/scenarios");
+  await page.goto(designUrl + "#process/scenario-S3/occurrence-O308");
+  assert.equal(await dropdown.inputValue(), "S3", "Explicit occurrence links open their own scenario");
+
+  await page.goto(designUrl + "#process/scenario-S3/occurrence-O307");
+  await page.getByRole("link", {name: "View in Design Level →", exact: true}).click();
+  await hash(page, "#design/card-C1/aggregate-G1");
+  const commandContext = await camera();
+  await page.goBack();
+  await hash(page, "#process/scenario-S3/occurrence-O307");
+  await page.goForward();
+  await hash(page, "#design/card-C1/aggregate-G1");
+  assert.deepEqual(await camera(), commandContext, "Forward keeps the aggregate framing after a quick return");
+  assert(await page.locator('.aggregate-boundary.design-context[data-aggregate-id="G1"]').isVisible());
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({width: 390, height: 780});
+  await page.goto(designUrl + "#process/scenarios");
+  const navigationBounds = await page.locator(".process-navigation").boundingBox();
+  assert(navigationBounds.x >= 0 && navigationBounds.x + navigationBounds.width <= 390,
+    "Process perspective and scenario controls fit a narrow screen");
+  for (const control of [scenarios, general, dropdown]) assert(await control.isVisible());
+  await page.setViewportSize(viewport);
 }
 
 async function checkProcessModel(page, directory, regenerate) {
@@ -199,7 +316,7 @@ async function checkProcessModel(page, directory, regenerate) {
   const search = page.locator("#search");
   await search.fill("R201");
   await search.press("Enter");
-  await hash(page, "#process/card-R201");
+  await hash(page, "#process/model/card-R201");
   assert(await page.locator("#card-R201.selected").isVisible());
   await search.fill("");
   await page.goto(url + "#process/card-E8");
@@ -228,8 +345,8 @@ async function checkProcessModel(page, directory, regenerate) {
   assert.equal(await page.locator(".occurrence-note:not([hidden])[data-card-id='E8']").count(), 3);
   assert.match(await page.locator("#inspector-body .example-data").innerText(), /200 PLN/);
   await checkLocalEdges(page, model, "S3");
-  await page.locator("#scenario-view").selectOption(":model");
-  assert.equal(await page.locator(".note.selected").count(), 0);
+  await page.locator("#show-process-model").click();
+  assert(await page.locator("#card-E8.selected").isVisible(), "Switching perspective retains the shared definition");
   assert.equal(await page.locator(".note:not([hidden])[data-id='E8']").count(), 1);
   await uniqueIds(page);
 
@@ -248,13 +365,15 @@ async function checkProcessModel(page, directory, regenerate) {
     const size = await id.evaluate(node => parseFloat(getComputedStyle(node).fontSize) * window.stormViewport.getView().scale);
     assert(size >= 9 && size <= 11, "Short IDs remain legible on screen");
   }
+  await page.locator("#show-scenarios").click();
   await page.locator("#scenario-view").selectOption("S3");
   await zoom(0.24);
-  assert(await page.locator("#occurrence-O308 .note-id").isHidden(), "Scenario map zoom keeps the existing level of detail");
+  assert(await page.locator("#occurrence-O304 .note-id").isHidden(), "Scenario map zoom keeps the existing level of detail");
 
   const noGeneralLinks = workshop(directory, "local-process-only", {...model, links: []}, regenerate);
   await page.goto(noGeneralLinks + "#process/model");
   assert.match(await page.locator("#empty").innerText(), /Record confirmed general process links between definitions/);
+  await page.locator("#show-scenarios").click();
   await page.locator("#scenario-view").selectOption("S3");
   await checkLocalEdges(page, model, "S3");
 
@@ -307,11 +426,15 @@ async function checkLargeBoard(page, directory, regenerate) {
   const loaded = Math.round(performance.now() - loadStart);
   const occurrences = page.locator(".occurrence-note");
   assert.equal(await occurrences.count(), 300);
-  assert.equal(await page.locator("#scenario-view option").count(), 102);
+  assert.equal(await page.locator("#scenario-view option").count(), 101);
   await uniqueIds(page);
   await page.getByRole("button", {name: "Next scenario page"}).click();
   await hash(page, "#process/page-2");
   assert(await page.locator(".scenario-frame[data-scenario-id='S6']").isVisible());
+  await page.locator("#show-process-model").click();
+  await page.locator("#show-scenarios").click();
+  await hash(page, "#process/page-2");
+  assert(await page.locator(".scenario-frame[data-scenario-id='S6']").isVisible(), "Scenarios remembers its page");
   const search = page.locator("#search");
   const searchStart = performance.now();
   await search.fill("O99_49");

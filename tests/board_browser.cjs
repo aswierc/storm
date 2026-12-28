@@ -8,6 +8,7 @@ const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 const { checkScenarios, checkLargeBoard } = require("./scenarios_browser.cjs");
+const { checkDesignBridge, checkDesignExamples } = require("./design_browser.cjs");
 
 const root = join(__dirname, "..");
 const fixture = readFileSync(join(root, "examples", "term-deposit.json"));
@@ -684,6 +685,8 @@ async function main() {
     await checkProcess(page, directory);
     await checkProcessReturn(page, directory);
     await checkScenarios(page, directory, regenerate);
+    await checkDesignBridge(page, directory, regenerate);
+    await checkDesignExamples(page, directory, regenerate);
     await checkLargeBoard(page, directory, regenerate);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);

@@ -31,6 +31,7 @@
   let overviewNodes;
   let frame = 0;
   let animation = null;
+  let animationTarget;
   let saveTimer;
   let space = false;
   let spaceDragged = false;
@@ -92,17 +93,19 @@
   function settle() {
     scheduleRender();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, 180);
+    saveTimer = setTimeout(saveCameraAndHistory, 180);
   }
 
   function setView(target, smooth = true) {
     if (animation) cancelAnimationFrame(animation);
     animation = null;
+    clearTimeout(saveTimer);
     if (!smooth || reducedMotion.matches) {
       view = {...target};
       settle();
       return;
     }
+    animationTarget = {...target};
     const start = {...view};
     const startTime = performance.now();
     const update = time => {
@@ -257,10 +260,16 @@
     }
   }
 
+  function saveCameraAndHistory() {
+    save();
+    document.dispatchEvent(new CustomEvent("storm:save-camera", {detail: {...view}}));
+  }
+
   function restore() {
     if (boardViews.has(storageKey())) {
       const saved = boardViews.get(storageKey());
-      if (activeBoard === "process" && saved.anchor && suppressedIds.has(saved.anchor.id)) return false;
+      if (activeBoard === "process" && saved.anchor &&
+          (!notes.has(saved.anchor.id) || suppressedIds.has(saved.anchor.id))) return false;
       view = {...saved.view};
       return true;
     }
@@ -270,7 +279,8 @@
       const {x, y, scale} = record.view;
       if (![x, y, scale].every(Number.isFinite) || scale <= 0 || scale > maximumZoom) return false;
       const anchor = record.anchor;
-      if (activeBoard === "process" && anchor && suppressedIds.has(anchor.id)) return false;
+      if (activeBoard === "process" && anchor &&
+          (!notes.has(anchor.id) || suppressedIds.has(anchor.id))) return false;
       const card = anchor && notes.get(anchor.id);
       if (card && [anchor.x, anchor.y].every(Number.isFinite)) {
         view = {
@@ -522,7 +532,7 @@
   });
   window.addEventListener("blur", releaseSpace);
   window.addEventListener("resize", scheduleRender);
-  window.addEventListener("pagehide", save);
+  window.addEventListener("pagehide", saveCameraAndHistory);
 
   function updateExtent(suppressed = [], moved = []) {
     suppressedIds = new Set(suppressed);
@@ -576,6 +586,7 @@
 
   window.stormViewport = {
     fitAll, fitCards, fitIfOffscreen, jumpTo, revealCard, getView: () => ({...view}),
+    getHistoryView: () => ({...(animation ? animationTarget : view)}),
     setBoard, setView, updateExtent, setVisible, setFitSelection, save
   };
 })();

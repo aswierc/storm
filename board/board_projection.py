@@ -5,6 +5,8 @@ from dataclasses import asdict
 from math import ceil, sqrt
 
 from board_layout import _neighbors, stage_layouts
+from command_design import command_design
+from design_projection import confirmed_design_examples, project_design_model
 from process_audit import flow_kind
 from process_layout import ProcessLayout, process_layout
 from scenario import ScenarioIndex, refinement_children
@@ -116,7 +118,13 @@ def project_board(model):
     scenarios = model.get("scenarios", [])
     connections = model.get("connections", [])
     refinements = model.get("refinements", [])
+    confirmed_examples = confirmed_design_examples(model, index)
+    design_cards, design_links, examples = project_design_model(model, index, confirmed=confirmed_examples)
     metadata = {
+        "commandDesign": command_design(dict(model, cards=design_cards, links=design_links)),
+        "designExamples": examples,
+        "designExampleRefinementIds": list(confirmed_examples),
+        "viewLinks": {"design": design_links},
         "scenarios": scenarios,
         "occurrences": model.get("occurrences", []),
         "connections": connections,
@@ -131,7 +139,8 @@ def project_board(model):
         process_plan = process_layout(process_cards, process_links, _neighbors(process_links), include_requirements=True)
     assignments = {card["id"]: card["contextId"] for card in cards if "contextId" in card}
     views = stage_layouts(cards, links, big_picture_cards=_big_picture_cards(cards, index),
-                          process_plan=process_plan, context_assignments=assignments)
+                          process_plan=process_plan, context_assignments=assignments, strict_responsibilities=True,
+                          design_graph=(design_cards, design_links))
     if not scenarios:
         return views, metadata
 
@@ -147,10 +156,10 @@ def project_board(model):
         plans[key] = plan
         crossings[key] = _crossings(local_cards, local_edges)
 
+    metadata["viewLinks"]["process"] = process_links
     metadata.update({
         "scenarioViews": {key: asdict(plan) for key, plan in plans.items()},
         "allProcesses": _all_processes(plans),
-        "viewLinks": {"process": process_links},
         "scenarioContext": crossings,
     })
     return views, metadata

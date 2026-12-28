@@ -2,7 +2,7 @@
   const {
     notes, focusIds, kinds, statuses, definition, definitions: byId, occurrences, scenarios,
     usedIn, childrenOf, parentsOf, local, global, cardsByContext, exampleText,
-    scenarioContext = {}, stageLabels = {}, refinementsResolved = {}
+    scenarioContext = {}, stageLabels = {}, refinementsResolved = {}, designExamples = {}, designExampleRefinementIds = []
   } = window.stormData;
 
   function edgesById(id) {
@@ -35,6 +35,7 @@
   const focusMode = document.getElementById("focus-mode");
   const seeds = new Set(focusIds);
   let selected = null;
+  let selectedAggregate = null;
   let previousView = null;
   let copyAttempt = 0;
   let copyTimer;
@@ -50,7 +51,10 @@
 
   function updateCardFragment(previous, next) {
     const key = views.current();
-    if (previous && location.hash === views.fragment(key, previous)) {
+    const previousLink = key === "design" && selectedAggregate
+      ? views.designFragment(previous, selectedAggregate)
+      : views.fragment(key, previous);
+    if (previous && location.hash === previousLink) {
       views.withFragment(key, next, "replaceState");
     }
   }
@@ -64,7 +68,9 @@
     resetCopyLink();
     const attempt = copyAttempt;
     const url = new URL(location.href);
-    url.hash = views.fragment(views.current(), selected);
+    url.hash = selectedAggregate && views.current() === "design"
+      ? views.designFragment(selected, selectedAggregate)
+      : views.fragment(views.current(), selected);
     url.username = url.password = url.search = "";
     try {
       await navigator.clipboard.writeText(url.href);
@@ -96,14 +102,15 @@
     content.append(element("h3", title), list);
   }
 
-  function definitionLink(id) {
+  function definitionLink(id, view = views.current()) {
     const card = definition(id);
     const text = card.id;
     const link = element("a", text);
-    const key = views.cardView(views.current(), id);
+    const key = views.cardView(view, id);
     link.href = views.fragment(key, id);
     link.title = card.text;
     link.dataset.linkCard = id;
+    link.dataset.linkView = key;
     return link;
   }
 
@@ -115,7 +122,7 @@
     return link;
   }
 
-  function relationList(id, edges, direction, prefix = "") {
+  function relationList(id, edges, direction, prefix = "", title = "") {
     const items = (edges || []).map(edge => {
       const other = edge[direction];
       const item = element("li");
@@ -131,7 +138,7 @@
       item.append(element("small", [edge.label, relation, statuses[edge.status]].filter(Boolean).join(" · ")));
       return item;
     });
-    listSection(prefix + (direction === "from" ? "Incoming relations" : "Outgoing relations"), items);
+    listSection(title || prefix + (direction === "from" ? "Incoming relations" : "Outgoing relations"), items);
   }
 
   function field(fields, name, value) {
@@ -158,13 +165,29 @@
     }
   }
 
-  function appendUsedIn(card, currentOccurrence) {
+  const exampleRefinements = new Set(designExampleRefinementIds);
+
+  function isBusinessExample(refinement, definitionId) {
+    return exampleRefinements.has(refinement.id) &&
+      occurrences.get(refinement.exampleOccurrenceId)?.cardId === definitionId;
+  }
+
+  function appendUsedIn(card, currentOccurrence, designCommand, designEvent = false) {
     const items = usedIn.get(card.id) || [];
     if (!items.length) return;
     const groups = new Map();
     for (const occurrence of items) {
       if (!groups.has(occurrence.scenarioId)) groups.set(occurrence.scenarioId, []);
       groups.get(occurrence.scenarioId).push(occurrence);
+    }
+    const originalExamples = new Map();
+    if (designEvent) {
+      for (const refinement of parentsOf.get(card.id) || []) {
+        if (!isBusinessExample(refinement, card.id)) continue;
+        const occurrenceId = refinement.exampleOccurrenceId;
+        if (!originalExamples.has(occurrenceId)) originalExamples.set(occurrenceId, new Set());
+        originalExamples.get(occurrenceId).add(refinement.parentCardId);
+      }
     }
     const rows = [];
     for (const [id, occurrences] of groups) {
@@ -177,16 +200,34 @@
         link.textContent = caption;
         if (occurrence.id === currentOccurrence?.id) link.setAttribute("aria-current", "true");
         row.append(link);
+        if (designEvent && occurrence.status) row.append(element("small", statuses[occurrence.status]));
+        if (designCommand || designEvent) {
+          const values = exampleText(occurrence.example);
+          const summary = Object.entries(occurrence.example || {}).find(([key, value]) =>
+            /^(summary|caption)$/i.test(key) && typeof value === "string" && value.trim());
+          const example = summary?.[1] || values.slice(0, 2).map(([name, value]) => name + " · " + value).join(" · ");
+          if (example) row.append(element("small", example, "occurrence-example"));
+        }
         if (occurrence.note) row.append(element("small", occurrence.note));
+        for (const parentId of originalExamples.get(occurrence.id) || []) {
+          const parent = byId.get(parentId);
+          const link = definitionLink(parentId, "big-picture");
+          link.textContent = parentId + " · " + parent.text;
+          const representation = views.hasCard("big-picture", parentId) ? "Big Picture" : "Overview";
+          const original = element("small", representation + " · ", "historical-example");
+          original.append(link, " · " + statuses[parent.status]);
+          row.append(original);
+        }
         list.append(row);
       }
       const scenario = scenarios.get(id);
       const count = occurrences.length;
-      item.append(scenarioLink(id), element("small",
+      item.append(scenarioLink(id), element("small", designEvent ? statuses[scenario.status] :
         [stageLabels[scenario.stage] || scenario.stage, count + (count === 1 ? " occurrence" : " occurrences")].join(" · ")), list);
       rows.push(item);
     }
-    listSection("Used in", rows, "used-in");
+    const title = designEvent ? "Business examples" : designCommand ? "Used in scenarios" : "Used in";
+    listSection(title, rows, designEvent ? "business-examples" : "used-in");
   }
 
   function appendRefinement(refinement, parent) {
@@ -303,29 +344,57 @@
     field(fields, "Source", card.source);
     field(fields, "Notes", card.note);
     content.replaceChildren(element("p", card.text, "full-text"));
-    if (card.definition) content.append(element("p", card.definition, "card-definition"));
     if (card.contextId) {
       const link = element("a", byId.get(card.contextId).text);
       link.href = views.fragment("context", card.contextId);
       fields.append(element("dt", "Context"), element("dd"));
       fields.lastElementChild.append(link);
     }
+    const designCommand = scenarios.size && card.kind === "command" && views.current() === "design";
+    const designEvent = card.kind === "event" && views.current() === "design";
+    const processCommand = card.kind === "command" && views.current() === "process"
+      && (occurrence || views.isProcessModel());
+    let designSection = null;
+    if (processCommand) {
+      designSection = window.stormDesign?.designSection(card.id, {occurrence: Boolean(occurrence)});
+      if (designSection) content.append(designSection);
+    }
+    if (designCommand) {
+      const processSection = window.stormDesign?.processSection(card.id);
+      if (processSection) content.append(processSection);
+    }
+    if (card.definition) content.append(element("p", card.definition, "card-definition"));
+    if (designCommand) appendUsedIn(card, occurrence, true);
     content.append(fields);
     if (occurrence) {
       occurrenceDetails(occurrence);
       relationList(id, local.incoming.get(id), "from", "Local · ");
       relationList(id, local.outgoing.get(id), "to", "Local · ");
     }
-    appendUsedIn(card, occurrence);
+    if (!designCommand) appendUsedIn(card, occurrence, false, designEvent);
+    if (designCommand) {
+      designSection = window.stormDesign?.designSection(card.id, {inDesign: true});
+      if (designSection) content.append(designSection);
+    }
     linkedScenarios(card);
     const refinements = (childrenOf.get(card.id) || []).map(item => appendRefinement(item, false));
     listSection("Refinements", refinements);
-    const parents = (parentsOf.get(card.id) || []).filter(item => refinementApplies(item, occurrence))
+    const parents = (parentsOf.get(card.id) || [])
+      .filter(item => (!designEvent || !isBusinessExample(item, card.id)) && refinementApplies(item, occurrence))
       .map(item => appendRefinement(item, true));
     listSection("Refines", parents);
-    if (scenarios.size) relatedRules(card);
-    relationList(card.id, global.incoming.get(card.id), "from", occurrence ? "Global · " : "");
-    relationList(card.id, global.outgoing.get(card.id), "to", occurrence ? "Global · " : "");
+    if (scenarios.size && !designSection) relatedRules(card);
+    for (const [direction, byDirection] of [["from", global.incoming], ["to", global.outgoing]]) {
+      const edges = byDirection.get(card.id) || [];
+      if (views.current() === "design") {
+        const isHistorical = edge => Object.hasOwn(designExamples, edge[direction]);
+        relationList(card.id, edges.filter(edge => !isHistorical(edge)), direction);
+        relationList(card.id, edges.filter(isHistorical), direction, "",
+          direction === "from" ? "From historical examples" : "To historical examples");
+      } else {
+        relationList(card.id, edges, direction, occurrence ? "Global · " : "");
+      }
+    }
     const options = [new Option("Show in…", "")];
     for (const key of views.viewsFor(card.id)) {
       if (key !== views.current() || (key === "process" && occurrence)) {
@@ -340,7 +409,11 @@
   }
 
   function updateHighlights() {
-    const selectedRelated = selected ? relatedTo([selected]) : new Set();
+    const context = window.stormDesign?.contextFor(selected, selectedAggregate);
+    const selectedRelated = context?.cards || (selected ? relatedTo([selected]) : new Set());
+    for (const boundary of viewport.querySelectorAll(".aggregate-boundary")) {
+      boundary.classList.toggle("design-context", boundary.dataset.aggregateId === context?.aggregateId);
+    }
     const activeFocus = focusMode.getAttribute("aria-pressed") === "true";
     const highlighted = selected || activeFocus;
     const focusSeeds = activeFocus ? boardSeeds() : new Set();
@@ -355,21 +428,45 @@
       note.firstElementChild.setAttribute("aria-pressed", String(id === selected));
     }
     camera.setFitSelection(selected ? selectedRelated : activeFocus ? focusRelated : new Set());
-    connections.setSelection(selected ? new Set([selected]) : focusSeeds);
+    connections.setSelection(selected ? new Set([selected, ...(context?.aggregateId ? [context.aggregateId] : [])])
+      : focusSeeds);
   }
 
-  function select(id, {jump = false, focus = false, reveal = true, syncURL = true} = {}) {
-    if (!views.membership().has(id)) return;
-    if (notes.get(id).hidden) {
-      document.dispatchEvent(new CustomEvent("storm:reveal", {detail: id}));
+  function bridgeFit(id, context) {
+    if (!context?.aggregateId) return [id];
+    const frame = [id, context.aggregateId];
+    const bounds = key => {
+      const note = notes.get(key);
+      const x = Number(note.dataset.x), y = Number(note.dataset.y);
+      return [x, y, x + note.offsetWidth, y + note.offsetHeight];
+    };
+    for (const invariant of context.invariants) {
+      if (notes.get(invariant)?.hidden) continue;
+      const areas = [...frame, invariant].map(bounds);
+      const width = Math.max(...areas.map(rect => rect[2])) - Math.min(...areas.map(rect => rect[0]));
+      const height = Math.max(...areas.map(rect => rect[3])) - Math.min(...areas.map(rect => rect[1]));
+      if (width <= 850 && height <= 540) frame.push(invariant);
     }
-    if (selected !== id) resetCopyLink();
+    return frame;
+  }
+
+  function select(id, {jump = false, focus = false, reveal = true, syncURL = true,
+                       aggregateId = null, fitDesign = false} = {}) {
+    if (!views.membership().has(id)) return;
+    const context = window.stormDesign?.contextFor(id, aggregateId);
+    const toReveal = [id];
+    if (fitDesign && context?.aggregateId) toReveal.push(context.aggregateId);
+    const hidden = toReveal.filter(key => notes.get(key)?.hidden);
+    if (hidden.length) document.dispatchEvent(new CustomEvent("storm:reveal", {detail: hidden}));
+    if (selected !== id || selectedAggregate !== aggregateId) resetCopyLink();
     if (syncURL) updateCardFragment(selected, id);
     selected = id;
+    selectedAggregate = context?.aggregateId === aggregateId ? aggregateId : null;
     views.recordOccurrence(id);
     showDetails(id);
     updateHighlights();
-    if (jump) camera.jumpTo(id);
+    if (fitDesign && context?.aggregateId) camera.fitCards(bridgeFit(id, context));
+    else if (jump) camera.jumpTo(id);
     else if (reveal) camera.revealCard(id);
     if (focus) document.getElementById("close-inspector").focus({preventScroll: true});
   }
@@ -379,6 +476,7 @@
     const note = notes.get(selected);
     if (syncURL) updateCardFragment(selected, null);
     selected = null;
+    selectedAggregate = null;
     resetCopyLink();
     inspector.hidden = true;
     updateHighlights();
@@ -477,12 +575,17 @@
       views.withFragment("process", id, "pushState");
       return;
     }
-    views.openCard(id, views.current(), {focus: event.detail === 0, updateURL: scenarios.size ? true : undefined});
+    views.openCard(id, anchor.dataset.linkView || views.current(), {focus: event.detail === 0, updateURL: scenarios.size ? true : undefined});
   });
   viewport.addEventListener("click", event => {
     const button = event.target.closest(".note-hit");
     if (button && !viewport.classList.contains("space-pan")) {
       const id = button.parentElement.dataset.id;
+      if (scenarios.size && views.current() === "design") {
+        views.openCard(id, "design", {updateURL: true, jump: false, focus: event.detail === 0,
+          aggregateId: id === selected ? selectedAggregate : null});
+        return;
+      }
       const occurrence = occurrences.has(id);
       select(id, {focus: event.detail === 0, syncURL: !occurrence});
       if (occurrence) views.withFragment("process", id, "pushState");
@@ -497,5 +600,9 @@
     }
   });
 
-  window.stormSelection = {select, clearSelection, setFocus, getSelected: () => selected};
+  window.stormSelection = {
+    select, clearSelection, setFocus,
+    getSelected: () => selected,
+    getAggregateId: () => selectedAggregate,
+  };
 })();

@@ -1,7 +1,7 @@
 (() => {
   const {
     notes, definitions: byId, kinds, statuses, views, viewNames, scenarios,
-    occurrences, usedIn, scenarioViews = {}, allProcesses, scenarioContext = {}
+    occurrences, usedIn, stage, scenarioViews = {}, allProcesses, scenarioContext = {}, designExamples = {}
   } = window.stormData;
   const world = document.getElementById("world");
   const tabs = [...document.querySelectorAll(".board-tabs button")];
@@ -12,6 +12,8 @@
   const scenarioBody = document.getElementById("scenario-body");
   const keys = Object.keys(viewNames);
   const storageKey = "storm:view:v1:" + location.pathname;
+  const processKey = storageKey + ":process:" + stage;
+  const preferredScope = ["design-level", "context-mapping"].includes(stage) ? ":model" : ":all";
   let activeKey = "overview";
   let activePlan = views.overview;
   let processScope = scenarios.size ? ":all" : null;
@@ -21,6 +23,10 @@
   let scenarioFrames = [];
   let resolved = new Set();
   const lastOccurrence = new Map();
+  let processPerspective = preferredScope;
+  let scenarioScope = ":all";
+  let scenarioPageIndex = 0;
+  let designReturn = null;
 
   const design = views.design;
   const process = views.process;
@@ -43,18 +49,48 @@
     if (page.length) pages.push(page);
   }
 
-  const processShelvesKey = storageKey + ":process-shelves";
+  function readStorage(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key));
+    } catch {
+      return null;
+    }
+  }
+
+  function writeStorage(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // Local file viewers may disable persistent storage.
+    }
+  }
+
+  function validPage(page) {
+    return Number.isInteger(page) ? Math.min(Math.max(0, page), Math.max(0, pages.length - 1)) : 0;
+  }
+
+  if (scenarios.size) {
+    const saved = readStorage(processKey);
+    if (saved?.perspective === ":model" || saved?.perspective === ":all") processPerspective = saved.perspective;
+    if (scenarios.has(saved?.scenario)) scenarioScope = saved.scenario;
+    scenarioPageIndex = validPage(saved?.page);
+    processScope = processPerspective === ":model" ? ":model" : scenarioScope;
+    allPage = scenarioPageIndex;
+  }
+
+  function processShelvesKey() {
+    if (!scenarios.size) return storageKey + ":process-shelves";
+    return processKey + ":shelves:" + (processScope === ":model" ? "model" : "scenarios");
+  }
+
   let processBacklogCollapsed = hasProcessCore;
   let processResolvedHidden = true;
-  try {
-    const saved = JSON.parse(localStorage.getItem(processShelvesKey));
-    if (hasProcessCore && typeof saved?.backlogCollapsed === "boolean") {
-      processBacklogCollapsed = saved.backlogCollapsed;
-    }
-    if (typeof saved?.resolvedHidden === "boolean") processResolvedHidden = saved.resolvedHidden;
-  } catch {
-    // Local file viewers may disable persistent storage.
+  function loadProcessShelves() {
+    const saved = readStorage(processShelvesKey());
+    processBacklogCollapsed = hasProcessCore && saved?.backlogCollapsed !== false;
+    processResolvedHidden = saved?.resolvedHidden !== false;
   }
+  loadProcessShelves();
   let processResolvedShown = !processResolvedHidden;
   let laidOutProcessShelves;
   const hasDesignCore = design.backlog_ids.length < Object.keys(design.positions).length;
@@ -79,10 +115,25 @@
   next.type = "button";
   next.setAttribute("aria-label", "Next scenario page");
   pager.hidden = true;
+  const processNavigation = element("nav", "process-navigation panel");
+  processNavigation.setAttribute("aria-label", "Process perspectives");
+  processNavigation.hidden = true;
+  const perspectives = element("div", "process-perspectives");
+  perspectives.setAttribute("role", "group");
+  perspectives.setAttribute("aria-label", "Process perspective");
+  const scenariosButton = heading(perspectives, "button", "Scenarios");
+  scenariosButton.id = "show-scenarios";
+  scenariosButton.type = "button";
+  const modelButton = heading(perspectives, "button", "Process Model");
+  modelButton.id = "show-process-model";
+  modelButton.type = "button";
+  const scenarioNavigation = element("div", "scenario-navigation");
+  const coverageSlot = element("div", "coverage-slot");
+  coverageSlot.id = "coverage-slot";
   if (scenarioControl) {
-    const row = element("div", "scenario-navigation panel");
-    scenarioControl.before(row);
-    row.append(scenarioControl, pager);
+    scenarioControl.before(processNavigation);
+    scenarioNavigation.append(scenarioControl, pager);
+    processNavigation.append(perspectives, scenarioNavigation, coverageSlot);
   }
 
   function isOccurrenceView() {
@@ -134,13 +185,7 @@
   }
 
   function saveProcessShelves() {
-    try {
-      localStorage.setItem(processShelvesKey, JSON.stringify({
-        backlogCollapsed: processBacklogCollapsed, resolvedHidden: processResolvedHidden
-      }));
-    } catch {
-      // The current view still keeps the settings in memory.
-    }
+    writeStorage(processShelvesKey(), {backlogCollapsed: processBacklogCollapsed, resolvedHidden: processResolvedHidden});
   }
 
   function setProcessBacklogCollapsed(collapsed) {
@@ -189,8 +234,13 @@
   function cardView(key, id) {
     if (occurrences.has(id)) return "process";
     if (hasCard(key, id)) return key;
-    if (key === "process" && scenarios.size && hasCard("big-picture", id)) return "big-picture";
+    const preferHistory = (key === "process" && scenarios.size) || (key === "design" && Object.hasOwn(designExamples, id));
+    if (preferHistory && hasCard("big-picture", id)) return "big-picture";
     return "overview";
+  }
+
+  function designFragment(id, aggregateId) {
+    return "#design/card-" + id + (aggregateId ? "/aggregate-" + aggregateId : "");
   }
 
   function fragment(key, id, scope = processScope, page = allPage) {
@@ -199,24 +249,43 @@
       return "#process/scenario-" + occurrence.scenarioId + "/occurrence-" + id;
     }
     if (key === "process" && scenarios.size) {
-      if (id) return "#process/card-" + id;
+      if (id) return "#process/model/card-" + id;
       if (scope === ":model") return "#process/model";
       if (scenarios.has(scope)) return "#process/scenario-" + scope;
       if (page > 0) return "#process/page-" + (page + 1);
+      return "#process/scenarios";
     }
     if (!id) return key === "overview" ? "" : "#" + key;
     return key === "overview" ? "#card-" + id : "#" + key + "/card-" + id;
   }
 
-  function withFragment(key, id, method) {
+  function currentFragment(key, id) {
+    if (key === "design" && id) return designFragment(id, window.stormSelection.getAggregateId?.());
+    return fragment(key, id);
+  }
+
+  function historyEntry(camera) {
+    return {
+      camera, stage,
+      returnOccurrence: activeKey === "design" ? designReturn : null,
+      allPage: activeKey === "process" && processScope === ":all" ? allPage : null,
+    };
+  }
+
+  function withFragment(key, id, method, camera = window.stormViewport.getHistoryView()) {
     const url = new URL(location.href);
-    url.hash = fragment(key, id);
-    if (url.href === location.href) return;
+    url.hash = currentFragment(key, id);
+    if (url.href === location.href && method === "pushState") return;
     try {
-      history[method](history.state, "", url.href);
+      history[method]({...history.state, stormEntry: historyEntry(camera)}, "", url.href);
     } catch {
       // The board still switches when the local viewer restricts history updates.
     }
+  }
+
+  function saveEntry() {
+    if (!scenarios.size) return;
+    withFragment(activeKey, window.stormSelection.getSelected(), "replaceState", window.stormViewport.getView());
   }
 
   function element(tag, className) {
@@ -413,8 +482,14 @@
   function updateScenarioControls() {
     if (!scenarioControl) return;
     const process = activeKey === "process" && scenarios.size > 0;
-    scenarioControl.hidden = !process;
-    scenarioView.value = processScope || ":all";
+    const model = processScope === ":model";
+    processNavigation.hidden = !process;
+    scenarioNavigation.hidden = !process || model;
+    scenarioControl.hidden = !process || model;
+    coverageSlot.hidden = !process || !model;
+    scenariosButton.setAttribute("aria-pressed", String(process && !model));
+    modelButton.setAttribute("aria-pressed", String(process && model));
+    scenarioView.value = scenarioScope;
     pager.hidden = !process || processScope !== ":all" || pages.length <= 1;
     previous.disabled = allPage === 0;
     next.disabled = allPage >= pages.length - 1;
@@ -462,29 +537,38 @@
     }
   }
 
-  function activate(key, {updateURL = true, keepSelection = false, scope = processScope, page = allPage} = {}) {
+  function activate(key, {updateURL = true, keepSelection = false,
+                         scope = processPerspective === ":model" ? ":model" : scenarioScope,
+                         page = scenarioPageIndex} = {}) {
     if (!hasView(key)) return;
     const selection = window.stormSelection;
     const selected = selection.getSelected();
     const previousKey = activeKey;
-    const cardId = occurrences.get(selected)?.cardId || selected;
-    const preferred = lastOccurrence.get(cardId);
-    if (key === "process" && keepSelection && cardId && scenarios.size && scope !== ":model") {
-      const proposedScope = scope === ":all"
-        ? new Set((pages[page] || []).map(([id]) => id)) : new Set([scope]);
-      const local = (usedIn.get(cardId) || []).filter(item => proposedScope.has(item.scenarioId));
-      if (!local.some(item => item.id === preferred) && local.length !== 1 && hasCard(key, cardId)) scope = ":model";
-    }
+    const occurrence = occurrences.get(selected);
+    const cardId = occurrence?.cardId || selected;
+    const preferred = designReturn && occurrences.get(designReturn)?.cardId === cardId
+      ? designReturn : lastOccurrence.get(cardId);
+    if (!scenarios.size) scope = null;
+    page = validPage(page);
     const changedScope = key === "process" && (scope !== processScope || (scope === ":all" && page !== allPage));
     if (key === activeKey && !changedScope) return;
+    if (updateURL) saveEntry();
     selection.clearSelection(false, false);
 
     activeKey = key;
+    designReturn = key === "design" ? occurrence?.id ?? null : null;
     activePlan = views[key];
     scenarioFrames = [];
     if (key === "process") {
       processScope = scope;
       allPage = page;
+      if (scenarios.size) {
+        processPerspective = scope === ":model" ? ":model" : ":all";
+        if (scope !== ":model") scenarioScope = scope;
+        if (scope === ":all") scenarioPageIndex = page;
+        writeStorage(processKey, {perspective: processPerspective, scenario: scenarioScope, page: scenarioPageIndex});
+        loadProcessShelves();
+      }
       processResolvedShown = !processResolvedHidden;
       if (scope === ":all" && allProcesses) [activePlan, scenarioFrames] = allPlan(page);
       else if (scenarios.has(scope)) activePlan = scenarioViews[scope];
@@ -511,32 +595,40 @@
         const local = (usedIn.get(cardId) || []).filter(item => members.has(item.id));
         if (local.length === 1) retained = local[0].id;
       }
-      if (retained) selection.select(retained, {reveal: key === "process", syncURL: false});
+      if (retained) selection.select(retained, {reveal: key === "process" && previousKey !== "process", syncURL: false});
     }
     if (updateURL) withFragment(key, retained, "pushState");
     try {
-      localStorage.setItem(storageKey, fragment(key, null));
+      localStorage.setItem(storageKey, key === "process" ? "#process" : fragment(key, null));
     } catch {
       // Some local viewers disable persistent storage.
     }
   }
 
   function openCard(id, key = activeKey, options = {}) {
+    const selection = window.stormSelection;
     if (occurrences.has(id)) {
       const scope = occurrences.get(id).scenarioId;
-      const switching = key !== activeKey || scope !== processScope;
+      const switching = activeKey !== "process" || scope !== processScope;
+      const update = options.updateURL ?? switching;
+      if (update) saveEntry();
       activate("process", {updateURL: false, scope});
-      window.stormSelection.select(id, {jump: true, syncURL: false, ...options});
-      if (options.updateURL ?? switching) withFragment("process", id, "pushState");
+      selection.select(id, {jump: true, ...options, syncURL: false});
+      if (update) withFragment("process", id, "pushState");
       return;
     }
     if (!byId.has(id)) return;
     const target = cardView(key, id);
     const scope = target === "process" && scenarios.size ? ":model" : processScope;
     const switching = target !== activeKey || (target === "process" && scope !== processScope);
+    const update = options.updateURL ?? switching;
+    const returning = options.returnOccurrence !== undefined ? options.returnOccurrence
+      : occurrences.get(selection.getSelected())?.id ?? designReturn;
+    if (update) saveEntry();
     if (switching) activate(target, {updateURL: false, scope});
-    window.stormSelection.select(id, {jump: true, ...options});
-    if (options.updateURL ?? switching) withFragment(target, id, "pushState");
+    if (target === "design") designReturn = returning;
+    selection.select(id, {jump: true, ...options, syncURL: !scenarios.size && options.syncURL !== false});
+    if (update) withFragment(target, id, "pushState");
   }
 
   function route(initial = false) {
@@ -545,50 +637,71 @@
       try {
         const saved = localStorage.getItem(storageKey);
         hash = saved && (saved.startsWith("#") ? saved : "#" + saved) || "";
+        if (scenarios.size && hash.startsWith("#process/")) hash = "#process";
       } catch {
         // Start in Overview when local storage is unavailable.
       }
     }
+    const selection = window.stormSelection;
+    const camera = window.stormViewport;
+    const state = history.state?.stormEntry;
+    const entry = scenarios.size && state?.stage === stage ? state : null;
+    const saved = entry?.camera;
+    const restored = saved && [saved.x, saved.y, saved.scale].every(Number.isFinite) &&
+      saved.scale > 0 && saved.scale <= 4;
+    const selectOptions = {jump: !restored, reveal: !restored, syncURL: false};
+    const restoreCamera = () => { if (restored) camera.setView(saved, false); };
     const scenario = /^#process\/scenario-([a-zA-Z][a-zA-Z0-9_-]*)(?:\/occurrence-([a-zA-Z][a-zA-Z0-9_-]*))?$/.exec(hash);
     if (scenario && scenarios.has(scenario[1])) {
-      activate("process", {updateURL: false, scope: scenario[1]});
+      const savedPage = Number.isInteger(entry?.allPage) ? validPage(entry.allPage) : null;
+      const inPage = scenario[2] && pages[savedPage]?.some(([id]) => id === scenario[1]);
+      activate("process", {updateURL: false, scope: inPage ? ":all" : scenario[1],
+        page: inPage ? savedPage : scenarioPageIndex});
       if (scenario[2] && occurrences.get(scenario[2])?.scenarioId === scenario[1]) {
-        window.stormSelection.select(scenario[2], {jump: true, syncURL: false});
-      } else window.stormSelection.clearSelection(false, false);
+        selection.select(scenario[2], selectOptions);
+      } else selection.clearSelection(false, false);
+      restoreCamera();
       return;
     }
-    const card = /^#(?:([a-z-]+)\/)?card-([a-zA-Z][a-zA-Z0-9_-]*)$/.exec(hash);
-    if (card && (!card[1] || hasView(card[1])) && byId.has(card[2])) {
-      const requested = card[1] || "overview";
-      const target = cardView(requested, card[2]);
-      openCard(card[2], target, {updateURL: false, syncURL: false});
-      if (scenarios.size && requested === "process" && target !== requested) {
-        withFragment(target, card[2], "replaceState");
+    const card = /^#(?:(process)\/model\/|(?:([a-z-]+)\/)?)card-([a-zA-Z][a-zA-Z0-9_-]*)(?:\/aggregate-([a-zA-Z][a-zA-Z0-9_-]*))?$/.exec(hash);
+    const requested = card && (card[1] || card[2] || "overview");
+    if (card && hasView(requested) && byId.has(card[3])) {
+      const [, , , id, aggregateId] = card;
+      const target = cardView(requested, id);
+      openCard(id, target, {updateURL: false, ...selectOptions, aggregateId,
+        fitDesign: Boolean(aggregateId && !restored && target === "design"),
+        returnOccurrence: entry?.returnOccurrence ?? null});
+      if (target === requested) restoreCamera();
+      if (target !== requested && (requested === "process" || Object.hasOwn(designExamples, id))) {
+        withFragment(target, id, "replaceState");
       }
       return;
     }
     const processPage = /^#process\/page-(\d+)$/.exec(hash);
     if (hash === "#process/model" && scenarios.size) {
       activate("process", {updateURL: false, scope: ":model"});
-    } else if ((processPage || hash === "#process") && scenarios.size) {
-      const page = Math.max(0, Math.min(Number(processPage?.[1] || 1) - 1, pages.length - 1));
+    } else if ((processPage || hash === "#process/scenarios") && scenarios.size) {
+      const page = validPage(Number(processPage?.[1] || 1) - 1);
       activate("process", {updateURL: false, scope: ":all", page});
     } else if (hasView(hash.slice(1))) {
       activate(hash.slice(1), {updateURL: false});
     } else if (!hash) {
       activate("overview", {updateURL: false});
     }
-    window.stormSelection.clearSelection(false, false);
+    selection.clearSelection(false, false);
+    restoreCamera();
   }
 
   function openScenario(id) {
-    if (scenarios.has(id) || id === ":model" || id === ":all") activate("process", {scope: id});
+    if (scenarios.has(id) || id === ":all") activate("process", {scope: id});
   }
 
   function start() {
     if (scenarioView && scenarios.size) {
-      scenarioView.replaceChildren(new Option("All processes", ":all"), new Option("Process Model", ":model"),
+      scenarioView.replaceChildren(new Option("All scenarios", ":all"),
         ...[...scenarios.values()].map(item => new Option(item.id + " · " + item.name, item.id)));
+      scenariosButton.addEventListener("click", () => activate("process", {scope: scenarioScope, keepSelection: true}));
+      modelButton.addEventListener("click", () => activate("process", {scope: ":model", keepSelection: true}));
       scenarioView.addEventListener("change", () => openScenario(scenarioView.value));
       previous.addEventListener("click", () => activate("process", {scope: ":all", page: allPage - 1}));
       next.addEventListener("click", () => activate("process", {scope: ":all", page: allPage + 1}));
@@ -601,12 +714,24 @@
     }
     route(true);
     window.addEventListener("hashchange", () => route());
+    document.addEventListener("storm:save-camera", ({detail}) => {
+      if (!scenarios.size) return;
+      try {
+        history.replaceState({...history.state, stormEntry: historyEntry(detail)}, "");
+      } catch {
+        // The camera is still saved in storage where available.
+      }
+    });
     window.addEventListener("resize", () => updateTabs(activeKey));
     for (const tab of tabs) tab.addEventListener("click", () => activate(tab.dataset.boardView, {keepSelection: true}));
   }
 
   window.stormViews = {
-    start, openCard, openScenario, fragment, withFragment, viewNames, hasCard, cardView,
+    start, openCard, openScenario, fragment, withFragment, designFragment, viewNames, hasCard, cardView,
+    returnOccurrence(cardId) {
+      return activeKey === "design" && occurrences.get(designReturn)?.cardId === cardId ? designReturn : null;
+    },
+    filterScope: () => !scenarios.size || activeKey !== "process" ? "shared" : processScope === ":model" ? "model" : "scenarios",
     recordOccurrence(id) {
       const item = occurrences.get(id);
       if (item) lastOccurrence.set(item.cardId, id);
