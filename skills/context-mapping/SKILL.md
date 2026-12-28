@@ -24,6 +24,8 @@ Follow the [workshop guide](references/workshop.md). Use stage `context-mapping`
 4. Link a `decision` to both contexts. Capture the fact, owner, effective time, guarantees and impact of missing confirmation. Name collaboration patterns only with evidence.
 5. Replay the relationship from each side. Open the scenarios that cross a context boundary and inspect their local connections. Capture who translated the meaning, which guarantees apply, and where the translation fails. Distinguish current dependencies from proposed boundaries.
 
+Move between **Process Model**, scenario occurrences, and Design evidence to test the context boundary against recurring behavior, concrete examples, and consistency rules. Revisit earlier views when a boundary changes the meaning or responsibility of a shared definition.
+
 ## Examples
 
 Notifications asks Deposit Servicing whether a new term opened. If Servicing defines “opened” and Notifications must adapt, draw Servicing → Notifications, even though the query travels the other way.

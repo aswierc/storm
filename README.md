@@ -44,13 +44,18 @@ The same command is available through each installed skill's `scripts/workshop.p
 
 Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture preserves the discovery timeline, including historical examples and their refinements. Design groups commands, outcomes, and invariants around aggregate boundaries. Context groups definitions by their established context.
 
-In **Process**, choose a perspective.
+In v2 workshops with scenarios, **Process** has two perspectives.
 
-- **All processes** places each scenario in its own frame. Open a frame to isolate its geometry and read the preconditions and outcome.
-- **Scenario** shows the recorded occurrences and local connections in one case. A repeated action shares its card definition and has a distinct position and example.
-- **Process Model** in v2 workshops with scenarios shows each definition participating in confirmed general process relationships once. Explore **Used in** to find concrete examples, and use the audit to review incomplete definitions. See the [projection rules](docs/model.md#process-model-projection).
+- **Scenarios** shows all scenarios or one case. Each occurrence has its own local connections and example, including repeated uses of the same definition.
+- **Process Model** shows each definition participating in confirmed general process relationships once. See the [projection rules](docs/model.md#process-model-projection).
 
-Select a card to inspect its definition, examples, dependencies, and refinements. Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append the fragment, such as `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
+On first entry, Process opens **Scenarios** during Domain Discovery, Big Picture, or Process Level. During Design Level or Context Mapping, it opens **Process Model**. An explicit link takes priority, and each perspective restores its own camera and filters.
+
+Open a command in Process to inspect its **Design** evidence, then use **View in Design Level** to see it alongside related aggregate proposals, rules, and open questions. In Design, use **View in Process Model** or **Used in scenarios** to revisit shared behavior or a specific occurrence. Enable **Design coverage** in Process Model to find commands by review status or open questions. Business knowledge remains visible before design exploration begins. **In progress** requires recorded design evidence or an explicit start. **Reviewed** requires explicit workshop acceptance. Open design questions are counted independently.
+
+A confirmed `exampleOccurrenceId` can move a historical example out of the Design canvas and into the shared event's business examples. A historical card that still has an independent role remains in Design. All original links and Big Picture cards remain available.
+
+Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append a fragment such as `#process/model/card-C1` or `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
 
 | Key or gesture | Action |
 | --- | --- |
@@ -68,13 +73,14 @@ From the repository root, run one of these commands with your workshop model.
 ```sh
 python3 storm/workshop.py architecture/payment-settlement/model.json --check
 python3 storm/workshop.py architecture/payment-settlement/model.json --audit-process --scenario S1
+python3 storm/workshop.py architecture/payment-settlement/model.json --audit-design
 python3 storm/workshop.py architecture/payment-settlement/model.json --impact E8
 python3 storm/workshop.py architecture/payment-settlement/model.json --compare architecture/payment-settlement/previous.json
 python3 storm/workshop.py architecture/term-deposit/model.json --migration-preview
 python3 storm/workshop.py architecture/term-deposit/model.json --migrate-v2 --output architecture/term-deposit/model-v2.json
 ```
 
-The audit reports missing steps in the recorded process and chronology conflicts within each scope. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.
+The process audit reports missing steps and chronology conflicts within each scope. The Design audit suggests checks for example mappings, open questions, ambiguous aggregate responsibilities, and reviews. Add `--previous path/to/model.json` to a Design audit to look for changed evidence on reviewed commands. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.
 
 ## Develop
 

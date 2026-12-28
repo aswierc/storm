@@ -23,6 +23,8 @@ Follow the [workshop guide](references/workshop.md). Use stage `domain-discovery
 3. Show the changes. Ask one question and wait. Probe a vague word or challenge “always” with one in-scope counterexample.
 4. Read back the needs. Keep separate accounts of current practice and desired changes. Record a named scenario when a participant can describe a concrete case. Invite corrections and let the participant choose the next stage.
 
+Use the same facts and questions when moving from Big Picture to Scenarios, Process Model, or Design. Revisit discovery when a later design exposes an unresolved meaning or business need.
+
 ## Examples
 
 “Holders may renew” grants permission. “A reminder was sent” records a fact. Neither proves the holder chose renewal.

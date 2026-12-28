@@ -24,6 +24,8 @@ Follow the [workshop guide](references/workshop.md). Use stage `big-picture`. St
 4. Flag possible pivotal events in `note` when goals, ownership or language shift. Explore what changes.
 5. Replay forward, then work backward from one outcome. Save the selected slice and its IDs in `focus`. When a scenario develops an earlier example, keep the example with its original placement and status. Use a refinement to trace it to the scenario, shared definitions, or specific occurrences. Set `bigPicture: true` on a later-stage definition when participants want it on this timeline.
 
+Follow a refinement from the timeline into **Process → Scenarios**, then compare cases in **Process Model**. When Design work reveals an earlier missing fact, revisit this timeline and check the affected examples with the participant.
+
 ## Examples
 
 After “Deposit matured”, the timeline forks into “New term opened” and “Principal paid out”. Ask “What happened just before the paths diverged?”
