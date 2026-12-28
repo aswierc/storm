@@ -1,6 +1,14 @@
 # Storm
 
-Five EventStorming skills for AI-assisted workshops. Keep a shared model of business definitions, then explore concrete scenarios, decisions, and context boundaries from the same workshop.
+**Storm turns your AI agent into an EventStorming facilitator.**
+
+Discover your business domain through guided conversations, explore real-world scenarios, and design aggregate boundaries and bounded contexts.
+
+Storm maintains a shared domain model and automatically generates an interactive offline whiteboard and Markdown documentation as your workshop evolves.
+
+**You bring the domain knowledge. Your agent facilitates. Storm organizes the board.**
+
+![Storm EventStorming board showing the flow of a fictional payment settlement workshop](docs/images/storm-board.png)
 
 ## Install
 
