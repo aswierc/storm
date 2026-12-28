@@ -2,7 +2,7 @@
 
 Storm uses one `model.json` across all five stages. Save evidence, decisions, and open questions there. The renderer projects views from the file and produces the standalone `board.html`. The workshop CLI can validate, audit, compare, migrate and write `model.md` independently of the renderer.
 
-See the [fictional payment settlement model](../examples/payment-settlement.json) for a working example.
+See the [fictional shopping cart model](../examples/shopping-cart.json) for a working example.
 
 ## Version 2
 
@@ -40,7 +40,7 @@ Use `relation` when the connection's meaning is known.
 | `concerns` | Relates supporting information |
 | `handled-by` | Records responsibility through a v2 definition link directed from command to aggregate |
 
-The demo uses `E8` for “Transaction amount assigned” in both Partial payment assignment and Full payment assignment. `O104` records the partial assignment in `S1`. Its local connections preserve the pending balance. `O204` records the full assignment in `S2`. Its connections reach the coverage policy and settlement. The global `E8 → P2` link keeps the coverage condition. `F1` identifies occurrences from `S2` that refine `E100`. A separate proposed refinement points into `S5`.
+The shopping cart demo uses `E4` for “Order placed” in both checkout scenarios. `O108` records the discounted order in `S1`. `O208` records an order at the original price after an expired coupon in `S2`. The two scenarios preserve their coupon outcomes in their local connections. The definition link from `E4` to `P1` records the shared policy to confirm each order.
 
 To remove an occurrence, remove or explicitly revise connections and refinements that refer to its ID. To remove a shared card, first inspect its uses and explicitly revise every dependent reference. The validator reports dangling references.
 

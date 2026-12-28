@@ -8,7 +8,7 @@ Storm maintains a shared domain model and automatically generates an interactive
 
 **You bring the domain knowledge. Your agent facilitates. Storm organizes the board.**
 
-![Storm EventStorming board showing the flow of a fictional payment settlement workshop](docs/images/storm-board.png)
+![Storm EventStorming board showing a fictional shopping cart process with coupons and order confirmation](docs/images/storm-board.png)
 
 ## Install
 
@@ -30,23 +30,23 @@ Start at any stage. Reuse the same `model.json` when switching skills.
 
 | Skill | Example request |
 | --- | --- |
-| [Domain Discovery](skills/domain-discovery/SKILL.md) | Interview me about the term deposit renewal process. |
-| [Big Picture](skills/big-picture/SKILL.md) | Map renewal and payout on the timeline. |
-| [Process Level](skills/process-level/SKILL.md) | Trace a partial payment and compare its outcome with a full payment. |
-| [Design Level](skills/design-level/SKILL.md) | Explore the rules and consistency required for both outcomes. |
-| [Context Mapping](skills/context-mapping/SKILL.md) | Who defines what “settled” means in each part of the business? |
+| [Domain Discovery](skills/domain-discovery/SKILL.md) | Interview me about how shoppers build a cart and check out. |
+| [Big Picture](skills/big-picture/SKILL.md) | Map the events from adding the first item to receiving an order confirmation. |
+| [Process Level](skills/process-level/SKILL.md) | Trace checkout with a valid coupon and compare it with an expired coupon. |
+| [Design Level](skills/design-level/SKILL.md) | Explore when a discount is valid and which price an order records. |
+| [Context Mapping](skills/context-mapping/SKILL.md) | Who owns the cart, the placed order, and the delivery status? |
 
 A card carries a shared definition. Each occurrence of that card has its own example and local connections within a scenario. Use a refinement to link a broad outcome to a detailed path. See the [model reference](docs/model.md) for all fields and validation rules. Existing v1 models remain supported.
 
-Copy the [fictional payment settlement model](examples/payment-settlement.json) to a fresh workshop folder and generate its board.
+Copy the [fictional shopping cart model](examples/shopping-cart.json) to a fresh workshop folder and generate its board.
 
 ```sh
-mkdir -p architecture/payment-settlement
-cp -n examples/payment-settlement.json architecture/payment-settlement/model.json
-python3 storm/workshop.py architecture/payment-settlement/model.json
+mkdir -p architecture/shopping-cart
+cp -n examples/shopping-cart.json architecture/shopping-cart/model.json
+python3 storm/workshop.py architecture/shopping-cart/model.json
 ```
 
-The same command is available through each installed skill's `scripts/workshop.py`. Open the generated `board.html` directly from disk. All controls run offline.
+The same command is available through each installed skill's `scripts/workshop.py`. Open the generated `board.html` directly from disk. Select **Process → Process Model** to see the view in the screenshot. All controls run offline.
 
 ## Explore the board
 
@@ -79,11 +79,11 @@ Use **Show in** to switch views and **Copy link** to share a precise context. A 
 From the repository root, run one of these commands with your workshop model.
 
 ```sh
-python3 storm/workshop.py architecture/payment-settlement/model.json --check
-python3 storm/workshop.py architecture/payment-settlement/model.json --audit-process --scenario S1
-python3 storm/workshop.py architecture/payment-settlement/model.json --audit-design
-python3 storm/workshop.py architecture/payment-settlement/model.json --impact E8
-python3 storm/workshop.py architecture/payment-settlement/model.json --compare architecture/payment-settlement/previous.json
+python3 storm/workshop.py architecture/shopping-cart/model.json --check
+python3 storm/workshop.py architecture/shopping-cart/model.json --audit-process --scenario S1
+python3 storm/workshop.py architecture/shopping-cart/model.json --audit-design
+python3 storm/workshop.py architecture/shopping-cart/model.json --impact E4
+python3 storm/workshop.py architecture/shopping-cart/model.json --compare architecture/shopping-cart/previous.json
 python3 storm/workshop.py architecture/term-deposit/model.json --migration-preview
 python3 storm/workshop.py architecture/term-deposit/model.json --migrate-v2 --output architecture/term-deposit/model-v2.json
 ```
