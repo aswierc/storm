@@ -28,7 +28,7 @@ Move between **Process Model**, scenario occurrences, and Design evidence to tes
 
 ## Examples
 
-Notifications asks Deposit Servicing whether a new term opened. If Servicing defines “opened” and Notifications must adapt, draw Servicing → Notifications, even though the query travels the other way.
+Customer Notifications asks Order Fulfillment whether an order is ready for pickup. If Fulfillment defines “ready for pickup” and Notifications must adapt, draw Order Fulfillment → Customer Notifications, even though the query travels the other way.
 
 ## Limitations
 

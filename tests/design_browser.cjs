@@ -6,23 +6,23 @@ const {join} = require("node:path");
 const {pathToFileURL} = require("node:url");
 
 async function checkDesignBridge(page, directory, regenerate) {
-  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "gift-box.json")));
   model.cards.push(
-    {id: "G2", kind: "aggregate", text: "Payment Allocation", status: "proposed"},
-    {id: "H2", kind: "hotspot", text: "Concurrent assignment", status: "open"},
-    {id: "H3", kind: "hotspot", text: "When are suggestions displayed?", status: "open", originStage: "process-level"},
-    {id: "R3", kind: "requirement", text: "Refresh visible suggestions", status: "confirmed", source: "Fictional workshop", originStage: "process-level"},
-    {id: "R2", kind: "requirement", text: "Check currency", status: "confirmed", source: "Fictional workshop"},
+    {id: "G2", kind: "aggregate", text: "Box Capacity", status: "proposed"},
+    {id: "H2", kind: "hotspot", text: "Concurrent additions to the box", status: "open"},
+    {id: "H3", kind: "hotspot", text: "When is the box preview shown?", status: "open", originStage: "process-level"},
+    {id: "R3", kind: "requirement", text: "Refresh the visible box preview", status: "confirmed", source: "Fictional workshop", originStage: "process-level"},
+    {id: "R2", kind: "requirement", text: "Check product eligibility", status: "confirmed", source: "Fictional workshop"},
   );
   for (const edge of model.links) {
     if (edge.from === "C1" && edge.to === "G1") edge.relation = "handled-by";
   }
   model.links.push(
     {from: "C1", to: "G2", relation: "handled-by", label: "proposed responsibility", status: "proposed"},
-    {from: "H2", to: "C1", relation: "concerns", design: true, label: "consider concurrent assignment", status: "open"},
+    {from: "H2", to: "C1", relation: "concerns", design: true, label: "consider concurrent box updates", status: "open"},
     {from: "H3", to: "C3", relation: "concerns", label: "display timing", status: "open"},
     {from: "C3", to: "R3", relation: "concerns", label: "refresh timing", status: "confirmed"},
-    {from: "C1", to: "R2", relation: "concerns", label: "currency check", status: "confirmed"},
+    {from: "C1", to: "R2", relation: "concerns", label: "product eligibility check", status: "confirmed"},
   );
   model.cards.find(card => card.id === "C2").designReviewed = true;
   model.cards.find(card => card.id === "C4").designStarted = true;
@@ -48,8 +48,8 @@ async function checkDesignBridge(page, directory, regenerate) {
   assert.match(await designPanel.innerText(), /Handles command.*C1 → G1/);
   assert.match(await designPanel.innerText(), /Related aggregate.*Link Proposed.*C1 → G2/);
   assert.match(await designPanel.innerText(), /Via G1.*G1 → I1/);
-  assert.match(await designPanel.innerText(), /Open design questions\s+H2 · Concurrent assignment/);
-  assert.match(await designPanel.innerText(), /Business rules\s+R2 · Check currency/);
+  assert.match(await designPanel.innerText(), /Open design questions\s+H2 · Concurrent additions to the box/);
+  assert.match(await designPanel.innerText(), /Business rules\s+R2 · Check product eligibility/);
   const choices = designPanel.getByRole("link", {name: /^View in Design Level · G/});
   assert.equal(await choices.count(), 2);
   await choices.filter({hasText: "G2"}).click();
@@ -57,7 +57,7 @@ async function checkDesignBridge(page, directory, regenerate) {
   assert(await selected("C1").isVisible());
   assert.equal(await page.locator(".aggregate-boundary.design-context[data-aggregate-id='G2']").count(), 1);
   assert.equal(await page.locator(".aggregate-boundary.design-context[data-aggregate-id='G1']").count(), 0);
-  assert.match(await occurrenceLink("O307").locator("..").innerText(), /200 PLN/);
+  assert.match(await occurrenceLink("O307").locator("..").innerText(), /2 items/);
   assert(await occurrenceLink("O103").isVisible(), "Uses in other scenarios are available");
   assert(await inspector.getByRole("link", {name: "Return to occurrence · O307"}).isVisible());
   await page.locator("#card-G2 .note-hit").click();
@@ -81,7 +81,7 @@ async function checkDesignBridge(page, directory, regenerate) {
   await inspector.getByRole("link", {name: "View in Process Model →"}).click();
   await hash("#process/model/card-C1");
   assert(await selected("C1").isVisible());
-  await designPanel.getByRole("link", {name: "H2 · Concurrent assignment"}).click();
+  await designPanel.getByRole("link", {name: "H2 · Concurrent additions to the box"}).click();
   await hash("#design/card-H2");
   assert(await selected("H2").isVisible());
   await page.goBack();
@@ -107,7 +107,7 @@ async function checkDesignBridge(page, directory, regenerate) {
   await page.goto(url + "#process/model/card-C3");
   assert.match(await designPanel.innerText(), /Not explored yet/);
   assert.match(await designPanel.innerText(), /Available business knowledge\s+1 business rule/);
-  assert.match(await designPanel.innerText(), /Business rules\s+R3 · Refresh visible suggestions/);
+  assert.match(await designPanel.innerText(), /Business rules\s+R3 · Refresh the visible box preview/);
   assert.match(await designPanel.innerText(), /Open business or unclassified questions\s+H3/);
   assert.equal(await designPanel.getByRole("heading", {name: "Open design questions"}).count(), 0);
   await designPanel.getByRole("link", {name: "View in Design Level →"}).click();
@@ -116,7 +116,7 @@ async function checkDesignBridge(page, directory, regenerate) {
   assert(await toggle.isHidden());
   assert.match(await designPanel.innerText(), /Not explored yet/);
 
-  const newName = "Apply part of the payment to a document";
+  const newName = "Add a selected product to the gift box";
   model.cards.find(card => card.id === "C1").text = newName;
   render();
   await page.reload();
@@ -125,7 +125,7 @@ async function checkDesignBridge(page, directory, regenerate) {
   await occurrenceLink("O307").click();
   await hash("#process/scenario-S3/occurrence-O307");
   assert.equal(await inspector.locator(".full-text").innerText(), newName);
-  assert.match(await inspector.innerText(), /200 PLN/);
+  assert.match(await inspector.innerText(), /2 items/);
   await page.goto(url + "#process/model/card-C1");
   assert.equal(await inspector.locator(".full-text").innerText(), newName);
 
@@ -140,11 +140,11 @@ async function checkDesignBridge(page, directory, regenerate) {
 }
 
 async function checkDesignExamples(page, directory, regenerate) {
-  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "gift-box.json")));
   model.cards.push(
-    {id: "E901", kind: "event", text: "Applied 200 PLN to a second deposit", status: "confirmed",
+    {id: "E901", kind: "event", text: "Added 2 jars of jam to the gift box", status: "confirmed",
       source: "Fictional workshop", bigPicture: true, step: 20},
-    {id: "E902", kind: "event", text: "The funds became available", status: "proposed", bigPicture: true, step: 21},
+    {id: "E902", kind: "event", text: "The assortment was selected", status: "proposed", bigPicture: true, step: 21},
   );
   model.links.find(edge => edge.from === "G1" && edge.to === "E8").status = "proposed";
   model.links.push({from: "G1", to: "E901", relation: "concerns", label: "example under discussion", status: "proposed"});
@@ -164,7 +164,7 @@ async function checkDesignExamples(page, directory, regenerate) {
   await page.goto(url + "#design/card-E8");
   assert(await selected("E8").isVisible());
   assert(await page.locator("#card-E901").isHidden());
-  assert.match(await examples.innerText(), /Step 6 · O308\s+Proposed\s+[^\n]*200 PLN[\s\S]*E901 · Applied 200 PLN/);
+  assert.match(await examples.innerText(), /Step 6 · O308\s+Proposed\s+[^\n]*2 items[\s\S]*E901 · Added 2 jars of jam/);
   assert.equal(await examples.locator("a[data-link-card='E901']").count(), 1);
   assert.equal(await inspector.getByRole("heading", {name: "Used in", exact: true}).count(), 0);
   assert.equal(await inspector.getByRole("heading", {name: "Business examples"}).count(), 1);
@@ -203,7 +203,7 @@ async function checkDesignExamples(page, directory, regenerate) {
     ];
   }
   const fitted = await fitSnapshot();
-  model.cards.push({id: "E903", kind: "event", text: "Applied 300 PLN to a third deposit", status: "confirmed",
+  model.cards.push({id: "E903", kind: "event", text: "Added 3 biscuit packs to the gift box", status: "confirmed",
     source: "Fictional workshop", bigPicture: true, step: 22});
   model.refinements.push({id: "F103", parentCardId: "E903", scenarioId: "S3",
     childOccurrenceIds: ["O312"], exampleOccurrenceId: "O312", status: "confirmed"});

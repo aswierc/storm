@@ -27,7 +27,7 @@ class ProcessLayoutTest(unittest.TestCase):
             bx, by, br, bb = boxes[second]
             self.assertTrue(ar <= bx or br <= ax or ab <= by or bb <= ay, (first, second))
 
-    def test_assignment_fan_is_readable_without_steps(self):
+    def test_cart_update_fan_is_readable_without_steps(self):
         cards = [card(key, kind) for key, kind in [
             ("A1", "actor"), ("V1", "read-model"), ("C1", "command"), ("E1", "event"),
             ("E2", "event"), ("E3", "event"), ("P1", "policy"), ("C2", "command"),
@@ -199,10 +199,10 @@ class ProcessLayoutTest(unittest.TestCase):
         cards[4]["text"] = "Refund scope?"
         links = [link("A1", "C1"), link("C1", "E1"), link("C1", "E2"), link("H1", "C1")]
         baseline = process(cards, links)
-        cards[0]["text"] = "Specialist reviewing manual settlement exceptions across the whole organization"
-        cards[2]["text"] = "The employee confirmed the assignment of the remaining transaction amount"
-        cards[3]["text"] = "VeryLongUnbrokenTransactionReference" * 50
-        cards[4]["text"] = "How do we know whether the underlying transaction is already fully settled?" * 5
+        cards[0]["text"] = "Store associate reviewing online order pickup exceptions across all stores in the region"
+        cards[2]["text"] = "The shopper confirmed the revised order quantity and selected the nearest store for pickup"
+        cards[3]["text"] = "VeryLongUnbrokenShipmentReference" * 50
+        cards[4]["text"] = "How do we know whether every item in the order is ready for store pickup?" * 5
 
         plan = process(cards, links)
 

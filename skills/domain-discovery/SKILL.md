@@ -27,7 +27,7 @@ Use the same facts and questions when moving from Big Picture to Scenarios, Proc
 
 ## Examples
 
-“Holders may renew” grants permission. “A reminder was sent” records a fact. Neither proves the holder chose renewal.
+“Shoppers may collect orders in store” grants permission. “A pickup reminder was sent” records a fact. To establish whether a shopper collected the order, look for evidence of the handoff.
 
 ## Limitations
 
@@ -39,4 +39,4 @@ Use `scripts/workshop.py` with the shared runtime to validate the model and rend
 
 ## Troubleshooting
 
-When someone suggests a reminder, probe the need first. “What happened the last time a holder missed the deadline?”
+When someone suggests a reminder, probe the need first. “What happened the last time a shopper missed their pickup window?”

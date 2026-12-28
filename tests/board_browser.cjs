@@ -11,7 +11,7 @@ const { checkScenarios, checkLargeBoard } = require("./scenarios_browser.cjs");
 const { checkDesignBridge, checkDesignExamples } = require("./design_browser.cjs");
 
 const root = join(__dirname, "..");
-const fixture = readFileSync(join(root, "examples", "term-deposit.json"));
+const fixture = readFileSync(join(root, "examples", "order-pickup.json"));
 const workshop = join(root, "storm", "workshop.py");
 
 function regenerate(modelPath, bytes) {
@@ -63,8 +63,8 @@ async function checkCardTextDensity(page) {
     const metrics = await box.evaluate((card, rich) => {
       const body = card.querySelector(".note-text");
       const original = body.textContent;
-      body.textContent = "The account holder must confirm the renewal terms before the deposit " +
-        "matures so the bank can process the next term using the correct instructions.";
+      body.textContent = "The shopper must confirm their preferred store pickup location before the order " +
+        "is packed so the fulfillment team can ship it to the correct store.";
       try {
         const font = getComputedStyle(body);
         const lineHeight = parseFloat(font.lineHeight);
@@ -95,7 +95,7 @@ async function checkInspector(page) {
   await page.locator("#card-E3 .note-hit").click();
   const inspector = page.locator("#inspector");
   await inspector.waitFor();
-  assert.match(await inspector.innerText(), /New term opened/);
+  assert.match(await inspector.innerText(), /Pickup order released/);
   assert.match(await inspector.innerText(), /Incoming/i);
   assert.match(await inspector.innerText(), /Outgoing/i);
   const targets = await inspector.locator('a[href^="#card-"]').evaluateAll(links => links.map(link => link.hash));
@@ -119,7 +119,7 @@ async function checkControls(page) {
   await search.fill("E1");
   await search.press("Enter");
   await page.locator("#inspector").waitFor();
-  assert.match(await page.locator("#inspector").innerText(), /Renewal instruction recorded/);
+  assert.match(await page.locator("#inspector").innerText(), /Pickup preference recorded/);
   await page.keyboard.press("Escape");
   await search.fill("");
   await page.locator("#fit-board").click();
@@ -155,7 +155,7 @@ async function switchBoard(page, key) {
 async function checkStageFeedback(page, modelPath) {
   const model = JSON.parse(fixture);
   delete model.cards.find(card => card.id === "C1").step;
-  model.cards.push({ id: "H2", kind: "hotspot", status: "open", text: "Confirm the fallback instruction" });
+  model.cards.push({ id: "H2", kind: "hotspot", status: "open", text: "Confirm the fallback delivery option" });
   regenerate(modelPath, Buffer.from(JSON.stringify(model)));
   await page.reload();
 
@@ -210,7 +210,7 @@ async function checkStageFeedback(page, modelPath) {
   assert(await page.locator("#card-C1").isHidden());
   const edges = page.locator("#connections path.connection");
   assert.equal(await edges.count(), 1, "The default map shows the direct relationship between bounded contexts");
-  assert.equal(await edges.first().locator("title").textContent(), "defines the meaning of renewal for");
+  assert.equal(await edges.first().locator("title").textContent(), "defines the meaning of pickup readiness for");
   const frameRoute = await edges.first().evaluate(path => {
     const bounds = node => {
       const px = property => parseFloat(node.style[property]);
@@ -278,7 +278,7 @@ async function checkRefresh(page, modelPath) {
 
   const updated = JSON.parse(fixture);
   for (let index = 1; index <= 18; index++) {
-    updated.cards.push({ id: `R${index}`, kind: "requirement", text: "Confirm the maturity instruction",
+    updated.cards.push({ id: `R${index}`, kind: "requirement", text: "Confirm the pickup preference",
       status: "proposed", step: 1 });
   }
   regenerate(modelPath, Buffer.from(JSON.stringify(updated)));
@@ -339,7 +339,7 @@ async function checkDesign(page, directory) {
   const designDirectory = join(directory, "design");
   mkdirSync(designDirectory);
   const designModel = join(designDirectory, "model.json");
-  const sample = readFileSync(join(root, "examples", "card-settlement.json"));
+  const sample = readFileSync(join(root, "examples", "order-fulfillment.json"));
   const boardURL = pathToFileURL(join(designDirectory, "board.html")).href;
   regenerate(designModel, sample);
   await page.goto(boardURL + "#design");
@@ -461,11 +461,11 @@ async function checkLongDesignText(page, directory) {
   mkdirSync(longTextDirectory);
   const modelPath = join(longTextDirectory, "model.json");
   const boardURL = pathToFileURL(join(longTextDirectory, "board.html")).href;
-  const model = JSON.parse(readFileSync(join(root, "examples", "card-settlement.json")));
-  const name = "Card Transaction Settlement and Declaration Eligibility for Reconciled Employee Advances";
-  const rule = "Only draft declarations may be submitted. The declared amount and all assigned " +
-    "amounts must fit the remaining transaction value, even if a second submission arrives while " +
-    "the first request is being reviewed. Reject a repeat submission after the review begins.";
+  const model = JSON.parse(readFileSync(join(root, "examples", "order-fulfillment.json")));
+  const name = "Customer Order Packing and Split Shipment Eligibility for Items Held Across Regional Warehouses";
+  const rule = "Pack only items with stock reserved for this order. Keep the packed quantities within the " +
+    "ordered quantities, even if a second packing request arrives while the first is in progress. " +
+    "Reject a repeated request once packing begins.";
   const aggregate = model.cards.find(card => card.id === "G1");
   aggregate.text = name;
   aggregate.status = "disputed";
@@ -544,7 +544,7 @@ async function checkProcess(page, directory) {
   mkdirSync(path);
   const modelPath = join(path, "model.json");
   const boardURL = pathToFileURL(join(path, "board.html")).href;
-  const sample = JSON.parse(readFileSync(join(root, "examples", "transaction-assignment.json")));
+  const sample = JSON.parse(readFileSync(join(root, "examples", "cart-coupon.json")));
   const card = id => page.locator("#card-" + id);
   const mode = page.locator("#connection-mode");
   const paths = page.locator("#connections path.connection");
@@ -571,17 +571,17 @@ async function checkProcess(page, directory) {
     await page.locator("#fit-board").click();
     await paint(page);
     const labels = await page.locator("#connections text.connection-label:visible").allTextContents();
-    assert(labels.some(label => label === "if amount remains"), "Flow shows an outcome condition inline");
+    assert(labels.some(label => label === "if minimum subtotal is met"), "Flow shows an outcome condition inline");
   }
 
   const expanded = {
     ...sample, cards: [...sample.cards,
-      { id: "H1", kind: "hotspot", status: "resolved", text: "When is the amount checked?", note: "Before assigning." },
+      { id: "H1", kind: "hotspot", status: "resolved", text: "When is the coupon code checked?", note: "Before applying it to the cart." },
       { id: "H2", kind: "hotspot", status: "open", text: "When is a retry useful?" },
-      { id: "H3", kind: "hotspot", status: "open", text: "Which request starts reconciliation?" },
-      { id: "G1", kind: "aggregate", status: "proposed", text: "Assignment" }],
+      { id: "H3", kind: "hotspot", status: "open", text: "Which request starts checkout?" },
+      { id: "G1", kind: "aggregate", status: "proposed", text: "Shopping cart" }],
     links: [...sample.links,
-      { from: "H1", to: "C1", relation: "concerns", label: "amount check", status: "confirmed" },
+      { from: "H1", to: "C1", relation: "concerns", label: "coupon code check", status: "confirmed" },
       { from: "H2", to: "P1", relation: "concerns", label: "retry", status: "open" },
       { from: "C1", to: "G1", label: "handled by", status: "proposed" }],
   };
@@ -606,7 +606,7 @@ async function checkProcess(page, directory) {
   await filters.click();
 
   const search = page.locator("#search");
-  await search.fill("amount checked");
+  await search.fill("coupon code checked");
   await search.press("Enter");
   await page.locator("#card-H1.selected").waitFor();
   await page.keyboard.press("Escape");
@@ -638,7 +638,7 @@ async function checkProcessReturn(page, directory) {
   const path = join(directory, "process-return");
   mkdirSync(path);
   const modelPath = join(path, "model.json");
-  const sample = JSON.parse(readFileSync(join(root, "examples", "transaction-assignment.json")));
+  const sample = JSON.parse(readFileSync(join(root, "examples", "cart-coupon.json")));
   const legacy = sample.links.find(edge => edge.from === "E1" && edge.to === "E2");
   delete legacy.relation;
   legacy.label = "related";

@@ -14,20 +14,20 @@ sys.path.insert(0, str(ROOT / "storm"))
 CLI = ROOT / "storm/workshop.py"
 
 
-def payment_model():
+def gift_box_model():
     cards = [
-        {"id": "A1", "kind": "actor", "text": "Employee"},
-        {"id": "C1", "kind": "command", "text": "Assign payment", "step": 30, "lane": "Overview"},
-        {"id": "E1", "kind": "event", "text": "Payment assigned", "originStage": "big-picture"},
-        {"id": "E2", "kind": "event", "text": "Payment settled"},
-        {"id": "P1", "kind": "policy", "text": "Settle eligible payments"},
-        {"id": "C2", "kind": "command", "text": "Close payment"},
-        {"id": "G1", "kind": "aggregate", "text": "Payment settlement"},
-        {"id": "I1", "kind": "invariant", "text": "Payment amount is conserved"},
-        {"id": "B1", "kind": "context", "text": "Payment allocation"},
-        {"id": "B2", "kind": "context", "text": "Payment reporting"},
-        {"id": "T1", "kind": "term", "text": "Allocated", "contextId": "B1"},
-        {"id": "T2", "kind": "term", "text": "Allocated", "contextId": "B2"},
+        {"id": "A1", "kind": "actor", "text": "Shopper"},
+        {"id": "C1", "kind": "command", "text": "Add product to gift box", "step": 30, "lane": "Overview"},
+        {"id": "E1", "kind": "event", "text": "Product added to gift box", "originStage": "big-picture"},
+        {"id": "E2", "kind": "event", "text": "Gift box sealed"},
+        {"id": "P1", "kind": "policy", "text": "Seal full gift boxes"},
+        {"id": "C2", "kind": "command", "text": "Seal gift box"},
+        {"id": "G1", "kind": "aggregate", "text": "Gift box"},
+        {"id": "I1", "kind": "invariant", "text": "Product count stays within box capacity"},
+        {"id": "B1", "kind": "context", "text": "Gift box builder"},
+        {"id": "B2", "kind": "context", "text": "Gift box preview"},
+        {"id": "T1", "kind": "term", "text": "Slot", "contextId": "B1"},
+        {"id": "T2", "kind": "term", "text": "Slot", "contextId": "B2"},
     ]
 
     def edge(source, target, relation, **extra):
@@ -36,7 +36,7 @@ def payment_model():
     scenarios, occurrences, connections = [], [], []
     for number in range(1, 6):
         scenario_id = f"S{number}"
-        scenarios.append({"id": scenario_id, "name": f"Payment case {number}",
+        scenarios.append({"id": scenario_id, "name": f"Gift box case {number}",
                           "stage": "process-level", "status": "confirmed"})
         occurrence_ids = []
         path = ["A1", "C1", "E1"]
@@ -47,7 +47,7 @@ def payment_model():
         for step, card_id in enumerate(path, 1):
             occurrence_id = f"O{number}{step}"
             occurrences.append({"id": occurrence_id, "cardId": card_id, "scenarioId": scenario_id,
-                                "step": step, "example": {"amount": 100 * number + step}})
+                                "step": step, "example": {"quantity": number + step}})
             occurrence_ids.append(occurrence_id)
         relations = {
             ("A1", "C1"): "initiates", ("C1", "E1"): "produces", ("P1", "C2"): "initiates",
@@ -55,7 +55,7 @@ def payment_model():
         }
         for source, target, parent, child in zip(occurrence_ids, occurrence_ids[1:], path, path[1:]):
             connections.append(edge(source, target, relations[parent, child]))
-    return {"version": 2, "title": "Payment assignment", "stage": "process-level", "focus": "E1", "next": "",
+    return {"version": 2, "title": "Gift box assembly", "stage": "process-level", "focus": "E1", "next": "",
             "cards": [dict(card, status="confirmed", source="Fictional facilitator") for card in cards],
             "links": [edge("C1", "G1", "concerns"), edge("G1", "I1", "constrains", status="proposed")],
             "scenarios": scenarios, "occurrences": occurrences, "connections": connections, "refinements": []}
@@ -79,7 +79,7 @@ class ModelContractTest(unittest.TestCase):
     def test_projection_reads_shared_definitions_and_keeps_repeated_uses_local(self):
         from scenario import ScenarioIndex
 
-        model = payment_model()
+        model = gift_box_model()
         before = deepcopy(model)
         index = ScenarioIndex(model)
         first, _ = index.project("S1")
@@ -88,27 +88,27 @@ class ModelContractTest(unittest.TestCase):
         self.assertEqual([card["id"] for card in commands], ["O32", "O35"])
         self.assertEqual([card["step"] for card in commands], [2, 5])
         self.assertTrue(all("lane" not in card for card in commands))
-        self.assertEqual([card["example"]["amount"] for card in commands], [302, 305])
-        self.assertEqual(first[1]["example"]["amount"], 102)
+        self.assertEqual([card["example"]["quantity"] for card in commands], [5, 8])
+        self.assertEqual(first[1]["example"]["quantity"], 3)
         self.assertEqual(third_edges[0]["to"], "O32")
         self.assertEqual(third_edges[3]["to"], "O35")
         self.assertEqual(model, before)
 
-        model["cards"][1].update(text="Assign payment amount", status="disputed")
-        model["occurrences"][1].update(example={"amount": 55}, status="confirmed")
+        model["cards"][1].update(text="Add a product quantity to the gift box", status="disputed")
+        model["occurrences"][1].update(example={"quantity": 1}, status="confirmed")
         renamed = ScenarioIndex(model)
         for scenario in model["scenarios"]:
             cards, _ = renamed.project(scenario["id"])
-            self.assertTrue(any(card["text"] == "Assign payment amount" for card in cards))
+            self.assertTrue(any(card["text"] == "Add a product quantity to the gift box" for card in cards))
             self.assertTrue(all(card["status"] == "disputed" for card in cards if card["cardId"] == "C1"))
         first, _ = renamed.project("S1")
         second, _ = renamed.project("S2")
-        self.assertEqual(first[1]["example"], {"amount": 55})
+        self.assertEqual(first[1]["example"], {"quantity": 1})
         self.assertEqual(first[1]["occurrenceStatus"], "confirmed")
-        self.assertEqual(second[1]["example"], {"amount": 202})
+        self.assertEqual(second[1]["example"], {"quantity": 4})
 
     def test_validation_preserves_context_meaning_and_checks_every_reference(self):
-        model = payment_model()
+        model = gift_box_model()
         accepted = self.run_cli(model, "--check")
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertFalse((self.directory / "board.html").exists())
@@ -138,7 +138,7 @@ class ModelContractTest(unittest.TestCase):
                 self.assertIn(message.casefold(), run.stderr.casefold())
 
     def test_refinements_allow_alternative_paths_and_reject_indirect_cycles(self):
-        model = payment_model()
+        model = gift_box_model()
         model["refinements"] = [
             {"id": "F1", "parentCardId": "E2", "scenarioId": "S1", "status": "proposed"},
             {"id": "F2", "parentCardId": "E2", "scenarioId": "S3", "childOccurrenceIds": ["O33", "O36"],
@@ -161,7 +161,7 @@ class ModelContractTest(unittest.TestCase):
         self.assertIn("Cyclic refinement", run.stderr)
 
     def test_migration_exports_losslessly_and_never_replaces_files(self):
-        legacy = json.loads((ROOT / "examples/transaction-assignment.json").read_text())
+        legacy = json.loads((ROOT / "examples/cart-coupon.json").read_text())
         legacy["cards"][0]["lane"] = "Known lane"
         legacy["cards"][1]["lane"] = "Known lane"
         legacy["cards"].append(dict(legacy["cards"][0], id="A2"))
@@ -188,7 +188,7 @@ class ModelContractTest(unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
 
     def test_audit_keeps_triggers_and_timeline_steps_local(self):
-        model = payment_model()
+        model = gift_box_model()
         only_first = self.run_cli(model, "--audit-process", "--scenario", "S1")
         self.assertEqual(only_first.returncode, 0, only_first.stderr)
         self.assertIn("S1", only_first.stdout)
@@ -213,10 +213,10 @@ class ModelContractTest(unittest.TestCase):
         self.assertEqual(self.run_cli(model, "--audit-process", "--scenario", "S100").returncode, 1)
 
     def test_audit_review_covers_unused_process_definitions_without_global_chronology(self):
-        model = payment_model()
+        model = gift_box_model()
         model["cards"] += [
-            {"id": "C99", "kind": "command", "text": "Release payment", "status": "proposed", "step": 9},
-            {"id": "E99", "kind": "event", "text": "Payment released", "status": "proposed", "step": 1,
+            {"id": "C99", "kind": "command", "text": "Release gift box", "status": "proposed", "step": 9},
+            {"id": "E99", "kind": "event", "text": "Gift box released", "status": "proposed", "step": 1,
              "originStage": "big-picture"},
         ]
         model["links"].append({"from": "C99", "to": "E99", "relation": "produces",
@@ -232,11 +232,11 @@ class ModelContractTest(unittest.TestCase):
         self.assertNotIn("C99", scoped.stdout)
 
     def test_model_markdown_contains_local_and_global_evidence_without_the_board(self):
-        model = payment_model()
-        model["cards"][1]["definition"] = "Assign part of a card payment against the available balance."
+        model = gift_box_model()
+        model["cards"][1]["definition"] = "Add a product to a gift box with at least one free slot."
         model["occurrences"][1]["status"] = "disputed"
-        model["scenarios"][0]["preconditions"] = ["Payment of 1000 PLN"]
-        model["scenarios"][0]["expectedOutcome"] = "A balance remains"
+        model["scenarios"][0]["preconditions"] = ["A box with 10 free slots"]
+        model["scenarios"][0]["expectedOutcome"] = "Some slots remain free"
         model["refinements"] = [
             {"id": "F1", "parentCardId": "E2", "scenarioId": "S1",
              "childOccurrenceIds": ["O13"], "status": "proposed", "note": "Accepted interpretation"},
@@ -245,11 +245,11 @@ class ModelContractTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertFalse((self.directory / "board.html").exists())
         document = (self.directory / "model.md").read_text()
-        self.assertIn("available balance", document)
-        self.assertIn("Payment of 1000 PLN", document)
-        self.assertIn("A balance remains", document)
+        self.assertIn("free slot", document)
+        self.assertIn("A box with 10 free slots", document)
+        self.assertIn("Some slots remain free", document)
         self.assertIn("occurrence Disputed", document)
-        self.assertIn("amount", document)
+        self.assertIn("quantity", document)
         self.assertIn("O12 → O13", document)
         self.assertIn("E2 · Proposed", document)
         self.assertIn("Accepted interpretation", document)

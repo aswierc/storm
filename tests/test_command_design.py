@@ -38,7 +38,7 @@ def workshop():
         return edge
 
     return {
-        "version": 2, "title": "Payment design", "stage": "design-level", "focus": "", "next": "",
+        "version": 2, "title": "Inventory reservation design", "stage": "design-level", "focus": "", "next": "",
         "cards": cards,
         "links": [
             link("V1", "A1", "informs"), link("A1", "C1", "initiates"), link("A1", "C2", "initiates"),
@@ -85,7 +85,7 @@ class CommandDesignTest(unittest.TestCase):
         ]
         for number in (1, 2):
             model.setdefault("scenarios", []).append(
-                dict(id=f"S{number}", name="Reserve twice", stage="process-level", status="confirmed"))
+                dict(id=f"S{number}", name="Reserve inventory twice", stage="process-level", status="confirmed"))
             model.setdefault("occurrences", []).append(dict(id=f"O{number}", cardId="C3", scenarioId=f"S{number}"))
         validate(model)
         _, data = project_board(model)
@@ -155,7 +155,7 @@ class CommandDesignTest(unittest.TestCase):
     def test_example_must_reference_a_child_event_occurrence(self):
         model = workshop()
         model["cards"].append(dict(id="E2", text="Shared event", kind="event", status="proposed"))
-        model["scenarios"] = [dict(id="S1", name="Reserve payment", stage="process-level", status="confirmed")]
+        model["scenarios"] = [dict(id="S1", name="Reserve inventory", stage="process-level", status="confirmed")]
         model["occurrences"] = [dict(id="O1", cardId="C1", scenarioId="S1"),
                                 dict(id="O2", cardId="E2", scenarioId="S1")]
         model["refinements"] = [dict(id="F1", parentCardId="E1", status="confirmed", scenarioId="S1",
@@ -223,7 +223,7 @@ class CommandDesignTest(unittest.TestCase):
 
     def test_handled_by_is_not_a_local_connection(self):
         model = workshop()
-        model["scenarios"] = [dict(id="S1", name="Reserve payment", stage="process-level", status="confirmed")]
+        model["scenarios"] = [dict(id="S1", name="Reserve inventory", stage="process-level", status="confirmed")]
         model["occurrences"] = [dict(id="O1", cardId="C1", scenarioId="S1"),
                                 dict(id="O2", cardId="G1", scenarioId="S1")]
         model["connections"] = [{"from": "O1", "to": "O2", "relation": "handled-by",
@@ -242,16 +242,16 @@ class CommandDesignTest(unittest.TestCase):
 
     def test_board_payload_keeps_shared_name_and_exact_occurrence_ids(self):
         model = workshop()
-        model["scenarios"] = [dict(id="S1", name="Reserve twice", stage="process-level", status="confirmed")]
+        model["scenarios"] = [dict(id="S1", name="Reserve inventory twice", stage="process-level", status="confirmed")]
         model["occurrences"] = [dict(id="O1", cardId="C1", scenarioId="S1", step=1),
                                 dict(id="O2", cardId="C1", scenarioId="S1", step=2)]
-        model["cards"][0]["text"] = 'Reserve amount </script><script> on command'
+        model["cards"][0]["text"] = 'Reserve stock </script><script> on command'
         validate(model)
         original = deepcopy(model)
         board = render(model)
         payload = re.search(r'<script id="board-data" type="application/json">(.*?)</script>', board, re.S)
         data = json.loads(payload[1])
-        self.assertIn(r'Reserve amount \u003c/script>', payload[1])
+        self.assertIn(r'Reserve stock \u003c/script>', payload[1])
         self.assertEqual(data["stage"], "design-level")
         self.assertEqual({card["text"] for card in data["cards"] if card["id"] == "C1"}, {model["cards"][0]["text"]})
         self.assertEqual(data["occurrences"], model["occurrences"])

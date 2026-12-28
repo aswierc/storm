@@ -11,7 +11,7 @@
 
 Use the supplied model or `architecture/<topic>/model.json`. Read it before editing and merge intervening changes. Update only the selected workshop and its generated views. Keep workshop material local unless the participant asks to share it.
 
-Include relevant definition, scenario, and occurrence IDs as separate words in `focus`, for example `Renewal · S1 · O12 · E1`. Record the pending question in `next` and leave it blank when complete. Switch stages only on request. Store unfinished work in `paused`, keyed by stage. Remove a reminder when resumed.
+Include relevant definition, scenario, and occurrence IDs as separate words in `focus`, for example `Checkout · S1 · O104 · E1`. Record the pending question in `next` and leave it blank when complete. Switch stages only on request. Store unfinished work in `paused`, keyed by stage. Remove a reminder when resumed.
 
 Run `python3 <skill-dir>/scripts/workshop.py <model.json> --check` to validate. Drop `--check` to generate `board.html` and `model.md`. These commands use the shared Storm runtime with Python 3.9 or later. Use `--no-board` to write the Markdown view without a renderer. If the runtime is unavailable, preserve the JSON and show a text view. Renderers can consume the same validated JSON.
 
@@ -26,7 +26,7 @@ A minimal model for a new workshop has the following shape.
 ```json
 {
   "version": 2,
-  "title": "Term deposit renewal",
+  "title": "Shopping cart checkout",
   "stage": "domain-discovery",
   "focus": "",
   "next": "",

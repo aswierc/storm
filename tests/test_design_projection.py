@@ -120,10 +120,10 @@ class DesignProjectionTest(unittest.TestCase):
 
     def test_audit_compares_recorded_design_and_ignores_earlier_requirements(self):
         previous = fixture()
-        previous["cards"][1].update(designReviewed=True, definition="Allocate the balance")
+        previous["cards"][1].update(designReviewed=True, definition="Reserve the selected item")
         previous["cards"].extend([
-            card("R1", "requirement", definition="Retain the sample"),
-            card("R2", "requirement", definition="Use one ledger entry"),
+            card("R1", "requirement", definition="Keep the shopper cart"),
+            card("R2", "requirement", definition="Create one reservation per item"),
             dict(card("H1", "hotspot"), status="open"),
         ])
         previous["links"].extend([
@@ -133,14 +133,14 @@ class DesignProjectionTest(unittest.TestCase):
         ])
 
         current = deepcopy(previous)
-        current["cards"][-3]["definition"] = "Discard the sample"
+        current["cards"][-3]["definition"] = "Empty the shopper cart"
         findings = audit_model_design(current, previous)
         self.assertFalse(any("review still applies" in finding or "H1" in finding for finding in findings))
         current["links"][-2]["design"] = False
         self.assertTrue(any("review still applies" in finding for finding in audit_model_design(current, previous)))
 
         current = deepcopy(previous)
-        current["cards"][1]["definition"] = "Allocate the remaining available balance"
+        current["cards"][1]["definition"] = "Reserve the selected item at the pickup store"
         self.assertTrue(any("review still applies" in finding for finding in audit_model_design(current, previous)))
 
 

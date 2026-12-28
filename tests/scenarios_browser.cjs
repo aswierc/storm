@@ -31,7 +31,7 @@ async function checkLocalEdges(page, model, scenario) {
 }
 
 async function checkScenarios(page, directory, regenerate) {
-  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "gift-box.json")));
   const hostile = '</script><img src="https://invalid.example/">';
   model.occurrences.find(item => item.id === "O308").example.importReference = hostile;
   const url = workshop(directory, "scenarios", model, regenerate);
@@ -58,8 +58,8 @@ async function checkScenarios(page, directory, regenerate) {
   assert((await size())[0] < allSize[0], "A scenario uses its own extent");
   await checkLocalEdges(page, model, "S1");
   await page.locator("#scenario-context summary").click();
-  await page.locator("#scenario-body").getByText("900 PLN remains available.").waitFor();
-  await page.locator("#scenario-body").getByText("1,000 PLN available. Suggestions enabled.").waitFor();
+  await page.locator("#scenario-body").getByText("9 slots remain free.").waitFor();
+  await page.locator("#scenario-body").getByText("10 slots free. Live preview enabled.").waitFor();
   await page.locator("#scenario-context summary").click();
 
   await page.locator("#zoom-in").click();
@@ -77,8 +77,8 @@ async function checkScenarios(page, directory, regenerate) {
   assert.equal(await active.locator(".note-id").getByText("E8", {exact: true}).count(), 3);
   assert.match(await inspector.innerText(), /Used in/);
   const example = inspector.locator(".example-data");
-  assert.match(await example.innerText(), /200 PLN/);
-  assert.match(await example.innerText(), /900 PLN/);
+  assert.match(await example.innerText(), /2 items/);
+  assert.match(await example.innerText(), /9 slots/);
   assert((await example.innerText()).includes(hostile), "Example markup is parsed as text");
   assert.equal(await page.locator('img[src*="invalid.example"]').count(), 0);
   assert.equal(await inspector.locator('.used-in a[data-link-card^="O"]').count(), 5);
@@ -123,7 +123,7 @@ async function checkScenarios(page, directory, regenerate) {
   await hash(page, "#process/scenario-S4");
   await page.goto(url + "#context/card-B1");
   assert.match(await inspector.innerText(), /Context crossings/);
-  assert.match(await inspector.innerText(), /Payment allocation → Statement reporting/);
+  assert.match(await inspector.innerText(), /Gift Box Builder → Gift Box Preview/);
   assert(await page.locator("#card-T1").isVisible());
   assert(await page.locator("#card-T2").isVisible());
 
@@ -131,7 +131,7 @@ async function checkScenarios(page, directory, regenerate) {
   await search.fill("O312");
   await search.press("Enter");
   await hash(page, "#process/scenario-S3/occurrence-O312");
-  assert.match(await inspector.locator(".example-data").innerText(), /300 PLN/);
+  assert.match(await inspector.locator(".example-data").innerText(), /3 items/);
   await search.fill("E8");
   assert.match(await page.locator(".search-summary").textContent(), /1 definition · 5 occurrences/);
   await search.fill("");
@@ -150,7 +150,7 @@ async function checkScenarios(page, directory, regenerate) {
 }
 
 async function checkPerspectives(page, directory, regenerate) {
-  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "gift-box.json")));
   const process = page.locator('.board-tabs [data-board-view="process"]');
   const scenarios = page.locator("#show-scenarios");
   const general = page.locator("#show-process-model");
@@ -262,18 +262,18 @@ async function checkPerspectives(page, directory, regenerate) {
 }
 
 async function checkProcessModel(page, directory, regenerate) {
-  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "payment-settlement.json")));
+  const model = JSON.parse(readFileSync(join(__dirname, "..", "examples", "gift-box.json")));
   Object.assign(model.cards.find(card => card.id === "E9"), {
     originStage: "big-picture", lane: "Discovery notes", step: 20,
   });
-  model.cards.push({id: "R201", kind: "requirement", text: "Check the deposit currency",
+  model.cards.push({id: "R201", kind: "requirement", text: "Check remaining box capacity",
     status: "confirmed", source: "Fictional workshop"});
   model.links.push({from: "R201", to: "C1", relation: "constrains",
-    label: "same currency required", status: "confirmed"});
+    label: "at least one slot required", status: "confirmed"});
   const examples = [
-    ["E201", "Assigned 100 PLN to a deposit", "S1", "O104"],
-    ["E202", "Assigned 200 PLN to a deposit", "S3", "O308"],
-    ["E203", "Assigned 300 PLN to a deposit", "S3", "O312"],
+    ["E201", "Added 1 tin of tea to a gift box", "S1", "O104"],
+    ["E202", "Added 2 jars of jam to a gift box", "S3", "O308"],
+    ["E203", "Added 3 biscuit packs to a gift box", "S3", "O312"],
   ];
   const baseline = workshop(directory, "shared-process", model, regenerate);
   for (const [index, [id, text, scenarioId, occurrenceId]] of examples.entries()) {
@@ -343,7 +343,7 @@ async function checkProcessModel(page, directory, regenerate) {
   await page.locator("#inspector-body a[data-link-card='O308']").click();
   await hash(page, "#process/scenario-S3/occurrence-O308");
   assert.equal(await page.locator(".occurrence-note:not([hidden])[data-card-id='E8']").count(), 3);
-  assert.match(await page.locator("#inspector-body .example-data").innerText(), /200 PLN/);
+  assert.match(await page.locator("#inspector-body .example-data").innerText(), /2 items/);
   await checkLocalEdges(page, model, "S3");
   await page.locator("#show-process-model").click();
   assert(await page.locator("#card-E8.selected").isVisible(), "Switching perspective retains the shared definition");
@@ -377,8 +377,8 @@ async function checkProcessModel(page, directory, regenerate) {
   await page.locator("#scenario-view").selectOption("S3");
   await checkLocalEdges(page, model, "S3");
 
-  const legacy = JSON.parse(readFileSync(join(__dirname, "..", "examples", "transaction-assignment.json")));
-  legacy.cards.push({id: "E301", kind: "event", text: "Recorded a historical payment",
+  const legacy = JSON.parse(readFileSync(join(__dirname, "..", "examples", "cart-coupon.json")));
+  legacy.cards.push({id: "E301", kind: "event", text: "Recorded a historical cart update",
     status: "confirmed", source: "Fictional workshop", step: 30, lane: "Discovery notes"});
   const v1 = workshop(directory, "legacy-process", legacy, regenerate);
   const v2 = workshop(directory, "migrated-process", {
@@ -392,25 +392,25 @@ async function checkProcessModel(page, directory, regenerate) {
 
 function largeModel() {
   const model = {
-    version: 2, title: "Payment settlement scale test", stage: "process-level", focus: "", next: "",
+    version: 2, title: "Storefront order scale test", stage: "process-level", focus: "", next: "",
     cards: [], links: [], scenarios: [], occurrences: [], connections: [], refinements: [],
   };
   const path = ["actor", "command", "event", "policy", "command"];
   const relations = ["initiates", "produces", "triggers", "initiates"];
   for (let index = 0; index < 500; index++) {
-    model.cards.push({id: "C" + index, kind: path[index % path.length], text: "Payment entry " + index,
+    model.cards.push({id: "C" + index, kind: path[index % path.length], text: "Order entry " + index,
       status: "confirmed", source: "Fictional scale test"});
   }
   for (let index = 0; index < 100; index++) {
     const scenarioId = "S" + index;
-    model.scenarios.push({id: scenarioId, name: "Settlement scenario " + index, stage: "process-level", status: "proposed"});
+    model.scenarios.push({id: scenarioId, name: "Checkout scenario " + index, stage: "process-level", status: "proposed"});
     for (let step = 0; step < 50; step++) {
       const id = "O" + index + "_" + step;
       model.occurrences.push({id, scenarioId, cardId: "C" + (index % 10 * 50 + step), step: step + 1,
-        example: {amount: (step + 1) + " PLN"}});
+        example: {quantity: step + 1}});
       if (step % path.length) {
         model.connections.push({from: "O" + index + "_" + (step - 1), to: id,
-          relation: relations[step % path.length - 1], label: "settlement", status: "confirmed"});
+          relation: relations[step % path.length - 1], label: "checkout", status: "confirmed"});
       }
     }
   }

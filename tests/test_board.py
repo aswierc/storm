@@ -21,17 +21,17 @@ NO_STORM_HOME = {key: value for key, value in os.environ.items() if key != "STOR
 from board_view import KINDS, STATUS, render
 
 
-RENEWALS = r'''{
-  "version": 1, "title": "Term deposit renewal", "stage": "process-level",
+PICKUP_ORDERS = r'''{
+  "version": 1, "title": "Order pickup", "stage": "process-level",
   "focus": "H1 · E2", "next": "Who sets the limit?",
   "cards": [
-    {"id":"E2","kind":"event","text":"Deposit renewed","status":"proposed","lane":"Renewal","step":10},
-    {"id":"H1","kind":"hotspot","text":"Limit < €50?","status":"open","lane":"Renewal"},
-    {"id":"E1","kind":"event","text":"Instruction recorded","status":"proposed","lane":"Renewal","step":2},
-    {"id":"E3","kind":"event","text":"Interest credited","status":"proposed","lane":"Interest & <FX> \"EU\"","step":10},
-    {"id":"C1","kind":"command","text":"Renew deposit","status":"proposed","lane":"Renewal","step":10},
-    {"id":"A1","kind":"actor","text":"Holder","status":"proposed","step":2},
-    {"id":"T1","kind":"term","text":"Maturity","status":"proposed"}
+    {"id":"E2","kind":"event","text":"Pickup order released","status":"proposed","lane":"Pickup","step":10},
+    {"id":"H1","kind":"hotspot","text":"Cart quantity < 5 items? 📦","status":"open","lane":"Pickup"},
+    {"id":"E1","kind":"event","text":"Pickup preference recorded","status":"proposed","lane":"Pickup","step":2},
+    {"id":"E3","kind":"event","text":"Parcel shipped","status":"proposed","lane":"Delivery & <Parcel> \"EU\"","step":10},
+    {"id":"C1","kind":"command","text":"Release pickup order","status":"proposed","lane":"Pickup","step":10},
+    {"id":"A1","kind":"actor","text":"Shopper","status":"proposed","step":2},
+    {"id":"T1","kind":"term","text":"Pickup window","status":"proposed"}
   ],
   "links": [{"from":"H1","to":"E2","label":"concerns","status":"open"}]
 }'''
@@ -70,9 +70,9 @@ def by_class(node, name, tag=None):
 
 class BoardTest(unittest.TestCase):
     def board(self, focus, ids=()):
-        cards = [dict(id=key, kind="event", text="A term opened", status="proposed")
+        cards = [dict(id=key, kind="event", text="An order was packed", status="proposed")
                  for key in ids]
-        return render(dict(title="Renewals", stage="big-picture", cards=cards,
+        return render(dict(title="Pickups", stage="big-picture", cards=cards,
                            links=[], focus=focus, next="Who decides?"))
 
     def test_focus_links_only_complete_known_ids(self):
@@ -92,8 +92,8 @@ class BoardTest(unittest.TestCase):
         self.assertIn(escape(text), self.board(text))
 
     def test_workshop_header_displays_only_the_title_and_current_stage(self):
-        model = json.loads(RENEWALS)
-        model["title"] = 'Renewals & early payouts <pilot> "A"'
+        model = json.loads(PICKUP_ORDERS)
+        model["title"] = 'Pickup & early delivery <pilot> "A"'
         model["paused"] = {"design-level": "Revisit the notification rule"}
         root = BoardHTML(render(model)).root
         workshop, = by_class(root, "workshop")
@@ -127,9 +127,9 @@ class BoardTest(unittest.TestCase):
         self.assertIn(f"script-src 'sha256-{digest}'", csp)
 
     def test_v1_cards_keep_their_lanes_and_explicit_steps(self):
-        model = json.loads(RENEWALS)
+        model = json.loads(PICKUP_ORDERS)
         root = BoardHTML(render(model)).root
-        self.assertEqual(model, json.loads(RENEWALS))
+        self.assertEqual(model, json.loads(PICKUP_ORDERS))
         payload = json.loads(root.find(".//*[@id='board-data']").text)
         self.assertEqual(payload["cards"], model["cards"])
         self.assertEqual(payload["links"], model["links"])
@@ -142,7 +142,7 @@ class BoardTest(unittest.TestCase):
         by_step = {int(step.get("data-step")): step for step in by_class(root, "step")}
         self.assertEqual(list(by_step), [2, 10])
         by_lane = {lane.get("data-lane"): lane for lane in by_class(root, "lane")}
-        self.assertEqual(set(by_lane), {"Renewal", 'Interest & <FX> "EU"', ""})
+        self.assertEqual(set(by_lane), {"Pickup", 'Delivery & <Parcel> "EU"', ""})
         backlog_top = pixel(root.find(".//*[@id='backlog']"), "top")
         for card in model["cards"]:
             note = notes[card["id"]]
@@ -160,7 +160,7 @@ class BoardTest(unittest.TestCase):
 
     def test_hostile_text_remains_data_in_html_and_in_payload(self):
         value = '</ScRiPt><script>alert("fiction")</script><img src=x>'
-        model = json.loads(RENEWALS)
+        model = json.loads(PICKUP_ORDERS)
         for field in ("title", "focus", "next"):
             model[field] = value
         model["paused"] = {"design-level": value}
@@ -193,7 +193,7 @@ class BoardTest(unittest.TestCase):
                     workshop = Path(work) / skill.parent.name
                     workshop.mkdir()
                     model = workshop / "model.json"
-                    model.write_bytes(RENEWALS.encode())
+                    model.write_bytes(PICKUP_ORDERS.encode())
                     script = installed / "scripts/workshop.py"
                     subprocess.run([sys.executable, "-B", script, model, "--check"], cwd=work,
                                    env=NO_STORM_HOME, check=True, stdout=subprocess.DEVNULL)
@@ -201,7 +201,7 @@ class BoardTest(unittest.TestCase):
                     for _ in range(2):
                         subprocess.run([sys.executable, "-B", script, model], cwd=work, env=NO_STORM_HOME,
                                        check=True, stdout=subprocess.DEVNULL)
-                        self.assertEqual(model.read_bytes(), RENEWALS.encode())
+                        self.assertEqual(model.read_bytes(), PICKUP_ORDERS.encode())
                         views = tuple(model.with_name(name).read_bytes() for name in ("board.html", "model.md"))
                         if expected is None:
                             expected = views
@@ -236,14 +236,14 @@ class BoardTest(unittest.TestCase):
             self.assertFalse((installation / "example-big-picture").exists())
 
             model = Path(work) / "model.json"
-            model.write_text(RENEWALS, encoding="utf-8")
+            model.write_text(PICKUP_ORDERS, encoding="utf-8")
             script = installed / "scripts/workshop.py"
             for args in [["--check"], ["--audit-process"], ["--no-board"]]:
                 subprocess.run([sys.executable, "-B", script, model, *args], cwd=work, env=NO_STORM_HOME,
                                check=True, stdout=subprocess.DEVNULL)
             self.assertTrue(model.with_name("model.md").exists())
             self.assertFalse(model.with_name("board.html").exists())
-            self.assertEqual(model.read_bytes(), RENEWALS.encode())
+            self.assertEqual(model.read_bytes(), PICKUP_ORDERS.encode())
 
             subprocess.run([*command, "big-picture"], cwd=work, check=True, stdout=subprocess.DEVNULL)
             self.assertTrue((installation / "example-big-picture/SKILL.md").exists())

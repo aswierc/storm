@@ -84,8 +84,15 @@ python3 storm/workshop.py architecture/shopping-cart/model.json --audit-process 
 python3 storm/workshop.py architecture/shopping-cart/model.json --audit-design
 python3 storm/workshop.py architecture/shopping-cart/model.json --impact E4
 python3 storm/workshop.py architecture/shopping-cart/model.json --compare architecture/shopping-cart/previous.json
-python3 storm/workshop.py architecture/term-deposit/model.json --migration-preview
-python3 storm/workshop.py architecture/term-deposit/model.json --migrate-v2 --output architecture/term-deposit/model-v2.json
+```
+
+To try migration, copy the [v1 order pickup example](examples/order-pickup.json) to a workshop folder.
+
+```sh
+mkdir -p architecture/order-pickup
+cp -n examples/order-pickup.json architecture/order-pickup/model.json
+python3 storm/workshop.py architecture/order-pickup/model.json --migration-preview
+python3 storm/workshop.py architecture/order-pickup/model.json --migrate-v2 --output architecture/order-pickup/model-v2.json
 ```
 
 The process audit reports missing steps and chronology conflicts within each scope. The Design audit suggests checks for example mappings, open questions, ambiguous aggregate responsibilities, and reviews. Add `--previous path/to/model.json` to a Design audit to look for changed evidence on reviewed commands. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.

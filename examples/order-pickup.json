@@ -1,0 +1,261 @@
+{
+  "version": 1,
+  "title": "Order pickup · Fictional workshop",
+  "stage": "design-level",
+  "focus": "H1 · Last-minute changes to a fulfillment preference",
+  "next": "Which preference applies if the shopper switches to delivery just as the order is released for pickup?",
+  "cards": [
+    {
+      "id": "A1",
+      "kind": "actor",
+      "text": "Shopper",
+      "step": 1,
+      "status": "confirmed",
+      "source": "Scenario · Customer interview"
+    },
+    {
+      "id": "V1",
+      "kind": "read-model",
+      "text": "Pickup window and fulfillment preference",
+      "step": 1,
+      "status": "confirmed",
+      "source": "Scenario · Customer interview",
+      "note": "The shopper reviews the pickup window and current fulfillment preference before making changes."
+    },
+    {
+      "id": "C1",
+      "kind": "command",
+      "text": "Record pickup preference",
+      "step": 1,
+      "status": "confirmed",
+      "source": "Scenario · Customer interview"
+    },
+    {
+      "id": "E1",
+      "kind": "event",
+      "text": "Pickup preference recorded",
+      "step": 1,
+      "status": "confirmed",
+      "source": "Scenario · Store Fulfillment",
+      "note": "The shopper chose pickup two days before the reserved window."
+    },
+    {
+      "id": "T1",
+      "kind": "term",
+      "text": "Fulfillment preference",
+      "step": 1,
+      "status": "confirmed",
+      "source": "Scenario · Product glossary",
+      "note": "The shopper chooses store pickup or delivery for the entire order."
+    },
+    {
+      "id": "E2",
+      "kind": "event",
+      "text": "Pickup window opened",
+      "step": 2,
+      "status": "confirmed",
+      "source": "Scenario · Store Fulfillment",
+      "note": "The reserved window opened. Release of the order for pickup is a separate event."
+    },
+    {
+      "id": "P1",
+      "kind": "policy",
+      "text": "When the pickup window opens, release the order if pickup remains selected",
+      "step": 2,
+      "status": "confirmed",
+      "source": "Scenario · Product owner",
+      "note": "The shopper kept the original pickup preference in this scenario."
+    },
+    {
+      "id": "H1",
+      "kind": "hotspot",
+      "text": "When does the fulfillment preference become final?",
+      "step": 2,
+      "status": "open",
+      "note": "Try a second case where the shopper switches to delivery just as the store releases the order. The cutoff is still open."
+    },
+    {
+      "id": "C2",
+      "kind": "command",
+      "text": "Release order for pickup",
+      "step": 3,
+      "status": "confirmed",
+      "source": "Scenario · Store Fulfillment"
+    },
+    {
+      "id": "I1",
+      "kind": "invariant",
+      "text": "The same order cannot be released for pickup and passed to a carrier",
+      "step": 3,
+      "status": "confirmed",
+      "source": "Scenario · Product owner",
+      "note": "This store fulfills the entire order through one method. The invariant leaves the cutoff in H1 open."
+    },
+    {
+      "id": "G1",
+      "kind": "aggregate",
+      "text": "Fulfillment order",
+      "step": 3,
+      "status": "proposed",
+      "note": "Candidate boundary identified by the fulfillment order ID. Check that it authorizes exactly one fulfillment method when requests overlap."
+    },
+    {
+      "id": "E3",
+      "kind": "event",
+      "text": "Pickup order released",
+      "step": 3,
+      "status": "confirmed",
+      "source": "Scenario · Store Fulfillment",
+      "note": "The store made the packed order available at its pickup counter."
+    },
+    {
+      "id": "E4",
+      "kind": "event",
+      "text": "Pickup confirmation sent",
+      "step": 4,
+      "status": "confirmed",
+      "source": "Scenario · Shopper Notifications",
+      "note": "Shopper Notifications sent the confirmation after Store Fulfillment reported the order release."
+    },
+    {
+      "id": "B1",
+      "kind": "context",
+      "text": "Store Fulfillment",
+      "status": "proposed",
+      "lane": "Context map",
+      "note": "Defines when the order is ready for pickup and owns the decision to release it."
+    },
+    {
+      "id": "B2",
+      "kind": "context",
+      "text": "Shopper Notifications",
+      "status": "proposed",
+      "lane": "Context map",
+      "note": "Adopts Store Fulfillment's definition of pickup readiness and delivers the confirmation."
+    },
+    {
+      "id": "D1",
+      "kind": "decision",
+      "text": "Use the release of an order as the trigger for pickup confirmation",
+      "status": "proposed",
+      "lane": "Context map",
+      "note": "The order may switch to delivery after the pickup preference is recorded. Confirm the proposed trigger with both teams."
+    }
+  ],
+  "links": [
+    {
+      "from": "V1",
+      "to": "A1",
+      "label": "informs",
+      "status": "confirmed"
+    },
+    {
+      "from": "A1",
+      "to": "C1",
+      "label": "requests",
+      "status": "confirmed"
+    },
+    {
+      "from": "C1",
+      "to": "E1",
+      "label": "results in",
+      "status": "confirmed"
+    },
+    {
+      "from": "T1",
+      "to": "E1",
+      "label": "defines the choice in",
+      "status": "confirmed"
+    },
+    {
+      "from": "E1",
+      "to": "E2",
+      "label": "precedes",
+      "status": "confirmed"
+    },
+    {
+      "from": "H1",
+      "to": "E1",
+      "label": "concerns",
+      "status": "confirmed"
+    },
+    {
+      "from": "H1",
+      "to": "P1",
+      "label": "affects the condition in",
+      "status": "open"
+    },
+    {
+      "from": "E2",
+      "to": "P1",
+      "label": "triggers",
+      "status": "confirmed"
+    },
+    {
+      "from": "P1",
+      "to": "C2",
+      "label": "requests",
+      "status": "confirmed"
+    },
+    {
+      "from": "C2",
+      "to": "E3",
+      "label": "resulted in",
+      "status": "confirmed"
+    },
+    {
+      "from": "C2",
+      "to": "G1",
+      "label": "is handled by",
+      "status": "proposed"
+    },
+    {
+      "from": "G1",
+      "to": "I1",
+      "label": "protects",
+      "status": "proposed"
+    },
+    {
+      "from": "G1",
+      "to": "E3",
+      "label": "records on success",
+      "status": "proposed"
+    },
+    {
+      "from": "E3",
+      "to": "E4",
+      "label": "precedes",
+      "status": "confirmed"
+    },
+    {
+      "from": "B1",
+      "to": "B2",
+      "label": "defines the meaning of pickup readiness for",
+      "status": "proposed"
+    },
+    {
+      "from": "B1",
+      "to": "E3",
+      "label": "owns",
+      "status": "proposed"
+    },
+    {
+      "from": "B2",
+      "to": "E4",
+      "label": "owns",
+      "status": "proposed"
+    },
+    {
+      "from": "D1",
+      "to": "B1",
+      "label": "requires a fact from",
+      "status": "proposed"
+    },
+    {
+      "from": "D1",
+      "to": "B2",
+      "label": "guides",
+      "status": "proposed"
+    }
+  ]
+}

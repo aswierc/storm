@@ -28,7 +28,7 @@ Follow a refinement from the timeline into **Process → Scenarios**, then compa
 
 ## Examples
 
-After “Deposit matured”, the timeline forks into “New term opened” and “Principal paid out”. Ask “What happened just before the paths diverged?”
+After “Order placed”, the timeline forks into “Order prepared for pickup” and “Order shipped”. Ask “What happened just before the paths diverged?”
 
 ## Limitations
 

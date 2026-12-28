@@ -10,7 +10,7 @@ from board_layout import CARD_H, CARD_W, layout, stage_layouts
 
 
 def card(key, kind="event", *, lane=None, step=None):
-    entry = {"id": key, "kind": kind, "status": "proposed", "text": "Maturity instruction recorded"}
+    entry = {"id": key, "kind": kind, "status": "proposed", "text": "Pickup preference recorded"}
     if lane is not None:
         entry["lane"] = lane
     if step is not None:
@@ -25,10 +25,10 @@ def link(source, target):
 class LayoutTest(unittest.TestCase):
     def test_explicit_steps_align_across_lanes_and_preserve_numbering(self):
         cards = [
-            card("E1", lane="Renewal", step=20),
-            card("E2", lane="Payout", step=20),
+            card("E1", lane="Pickup", step=20),
+            card("E2", lane="Delivery", step=20),
             card("E3", step=3),
-            card("E4", lane="Payout", step=3),
+            card("E4", lane="Delivery", step=3),
         ]
         before = deepcopy(cards)
         plan = layout(cards, [link("E1", "E4")])
@@ -48,9 +48,9 @@ class LayoutTest(unittest.TestCase):
             card("E2", step=2),
             card("G1", "aggregate", step=2),
             card("I1", "invariant", step=2),
-            card("E3", lane="Payout", step=1),
-            card("C2", "command", lane="Payout", step=1),
-            card("H2", "hotspot", lane="Payout", step=1),
+            card("E3", lane="Delivery", step=1),
+            card("C2", "command", lane="Delivery", step=1),
+            card("H2", "hotspot", lane="Delivery", step=1),
         ]
         original = layout(cards, [])
         updated = layout(cards + [card("H1", "hotspot", step=1)], [link("E1", "H1")])
@@ -63,7 +63,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_dense_steps_use_multiple_columns_without_collisions(self):
         cards = [card(f"E{i}", step=1) for i in range(60)]
-        cards.extend([card("E100", step=2), card("E101", lane="Payout", step=2)])
+        cards.extend([card("E100", step=2), card("E101", lane="Delivery", step=2)])
         plan = layout(cards, [])
         positions = [position for key, position in plan.positions.items() if key not in {"E100", "E101"}]
         self.assertGreater(len({x for x, _ in positions}), 1)
@@ -79,9 +79,9 @@ class LayoutTest(unittest.TestCase):
 
     def test_unordered_card_stays_in_backlog_even_with_a_timeline_link(self):
         cards = [
-            card("E1", lane="Renewal", step=1),
-            card("H1", "hotspot", lane="Renewal"),
-            card("H2", "hotspot", lane="Renewal"),
+            card("E1", lane="Pickup", step=1),
+            card("H1", "hotspot", lane="Pickup"),
+            card("H2", "hotspot", lane="Pickup"),
             card("B1", "context"),
         ]
         links = [link("H1", "E1"), link("H2", "H1"), link("H1", "H2")]
@@ -89,7 +89,7 @@ class LayoutTest(unittest.TestCase):
         plan = layout(cards, links)
         self.assertEqual((cards, links), state)
         self.assertGreater(plan.backlog_y, plan.positions["E1"][1] + CARD_H)
-        self.assertEqual([lane for lane, *_ in plan.groups], ["Renewal", ""])
+        self.assertEqual([lane for lane, *_ in plan.groups], ["Pickup", ""])
         self.assertEqual(plan.positions["H1"][1], plan.positions["H2"][1])
         self.assertNotEqual(plan.positions["H1"][0], plan.positions["H2"][0])
 
@@ -123,8 +123,8 @@ class LayoutTest(unittest.TestCase):
 
     def test_process_links_organize_fragments_without_changing_big_picture(self):
         cards = [
-            card("E1", lane="Renewal", step=3),
-            card("E2", lane="Payout", step=7),
+            card("E1", lane="Pickup", step=3),
+            card("E2", lane="Delivery", step=7),
             card("C1", "command", lane="Intake"),
             card("H1", "hotspot"),
             card("E3"),
@@ -262,7 +262,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_design_keeps_input_and_output_roles_when_labels_or_timeline_fields_change(self):
         cards = [
-            card("G1", "aggregate"), card("C1", "command", lane="Renewal", step=20),
+            card("G1", "aggregate"), card("C1", "command", lane="Pickup", step=20),
             card("E1", step=1), card("X1", "external"), card("X2", "external"),
             card("A1", "actor"), card("V1", "read-model"),
         ]

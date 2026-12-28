@@ -29,7 +29,7 @@ def occurrence(key, definition, scenario_id, **fields):
 
 
 def workshop(cards, scenarios=(), occurrences=(), connections=(), links=(), refinements=()):
-    return {"version": 2, "title": "Payment testing", "focus": "", "next": "", "stage": "process-level",
+    return {"version": 2, "title": "Cart scenario testing", "focus": "", "next": "", "stage": "process-level",
             "cards": list(cards), "scenarios": list(scenarios), "occurrences": list(occurrences),
             "connections": list(connections), "links": list(links), "refinements": list(refinements)}
 
@@ -42,17 +42,17 @@ class ProjectionTest(unittest.TestCase):
                             or y + h <= other_y or other_y + other_h <= y)
 
     def test_examples_do_not_expand_the_general_process(self):
-        definitions = [card("C1", "command"), card("E1", text="Payment allocated")]
+        definitions = [card("C1", "command"), card("E1", text="Product added to cart")]
         example_ids = ["E2", "E3", "E4"]
         examples = [card(key, step=step, lane="Workshop examples", originStage="big-picture")
                     for step, key in enumerate(example_ids, 1)]
         scenarios = [scenario("S1"), scenario("S2")]
         occurrences = [
-            occurrence("O1", "E1", "S1", step=1, example={"amount": 10}),
-            occurrence("O2", "E1", "S2", step=1, example={"amount": 20}),
-            occurrence("O3", "E1", "S2", step=2, example={"amount": 30}),
+            occurrence("O1", "E1", "S1", step=1, example={"quantity": 10}),
+            occurrence("O2", "E1", "S2", step=1, example={"quantity": 20}),
+            occurrence("O3", "E1", "S2", step=2, example={"quantity": 30}),
         ]
-        connections = [dict(edge("O2", "O3"), relation="precedes", label="Allocate the balance")]
+        connections = [dict(edge("O2", "O3"), relation="precedes", label="Add another product")]
         refinements = [
             {"id": f"F{number}", "parentCardId": parent, "childOccurrenceIds": [use["id"]],
              "scenarioId": use["scenarioId"], "status": "confirmed"}
@@ -75,7 +75,7 @@ class ProjectionTest(unittest.TestCase):
         self.assertEqual(meta["allProcesses"], baseline_meta["allProcesses"])
         self.assertEqual(set(meta["scenarioViews"]["S2"]["positions"]), {"O2", "O3"})
         self.assertEqual(meta["refinementsResolved"], {"F1": ("E1",), "F2": ("E1",), "F3": ("E1",)})
-        self.assertIn("S1 / O1 · E1 · Payment allocated", impact_report(model, "E2"))
+        self.assertIn("S1 / O1 · E1 · Product added to cart", impact_report(model, "E2"))
         self.assertEqual(json.dumps(model), original)
 
     def test_confirmed_flow_preserves_big_picture_roles_and_conditions(self):
@@ -86,8 +86,8 @@ class ProjectionTest(unittest.TestCase):
             dict(card("E6"), status="superseded"),
         ]
         global_links = [
-            {"from": "C1", "to": "E1", "label": "Allocation accepted", "status": "confirmed"},
-            dict(edge("E1", "E2"), label="Only when paid in full"),
+            {"from": "C1", "to": "E1", "label": "Cart update accepted", "status": "confirmed"},
+            dict(edge("E1", "E2"), label="Only when the last slot is filled"),
             dict(edge("C1", "E2"), relation="precedes", label="Existing process order"),
         ]
         other_links = [
@@ -126,7 +126,7 @@ class ProjectionTest(unittest.TestCase):
             edge("C1", "E1"),
             dict(edge("E1", "H1"), relation="concerns", label="Open issue"),
             dict(edge("H2", "C1"), relation="concerns", label="Resolved issue"),
-            dict(edge("R1", "C1"), relation="constrains", label="Payment limit"),
+            dict(edge("R1", "C1"), relation="constrains", label="Cart item limit"),
         ]
         other_links = [
             dict(edge("H3", "E2"), relation="concerns"),
@@ -149,7 +149,7 @@ class ProjectionTest(unittest.TestCase):
         occurrences = [
             occurrence("O1", "C1", "S1"), occurrence("O2", "E1", "S1"),
             occurrence("O3", "C1", "S2"), occurrence("O4", "E2", "S2"),
-            occurrence("O5", "C1", "S2", example={"amount": 20}),
+            occurrence("O5", "C1", "S2", example={"quantity": 20}),
             occurrence("O6", "E2", "S2"), occurrence("O7", "G1", "S2"),
             occurrence("O8", "C1", "S4"),
         ]
@@ -202,13 +202,13 @@ class ProjectionTest(unittest.TestCase):
         scenarios = [scenario("S1"), scenario("S2", "big-picture")]
         occurrences = [
             occurrence("O1", "E1", "S1"), occurrence("O5", "E5", "S1"),
-            occurrence("O6", "E6", "S2", step=3, lane="Bank"), occurrence("O7", "E7", "S2"),
+            occurrence("O6", "E6", "S2", step=3, lane="Store pickup"), occurrence("O7", "E7", "S2"),
         ]
         views, _ = project_board(workshop(cards, scenarios, occurrences))
         big_picture = views["big-picture"]
         self.assertEqual(set(big_picture.positions), {"E2", "E3", "E4", "E6"})
         self.assertEqual([step for step, *_ in big_picture.steps], [3])
-        self.assertEqual([lane for lane, *_ in big_picture.lanes], ["Bank"])
+        self.assertEqual([lane for lane, *_ in big_picture.lanes], ["Store pickup"])
         self.assertNotIn("step", cards[-2])
         self.assertNotIn("E1", views["process"].positions)
 
@@ -216,8 +216,8 @@ class ProjectionTest(unittest.TestCase):
         cards = [
             card("B1", "context"), card("B2", "context"),
             card("C1", "command", contextId="B1"), card("E1", contextId="B2"),
-            card("T1", "term", text="Payment", contextId="B1"),
-            card("T2", "term", text="Payment", contextId="B2"),
+            card("T1", "term", text="Order", contextId="B1"),
+            card("T2", "term", text="Order", contextId="B2"),
         ]
         scenarios = [scenario("S1"), scenario("S2")]
         occurrences = [

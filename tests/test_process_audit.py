@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "skills/big-picture/scripts"
-EXAMPLE = ROOT / "examples/transaction-assignment.json"
+EXAMPLE = ROOT / "examples/cart-coupon.json"
 
 
 class ProcessAuditTest(unittest.TestCase):
@@ -80,7 +80,7 @@ class ProcessAuditTest(unittest.TestCase):
 
     def test_audit_flags_indirect_step_conflict_and_disconnected_fragments(self):
         cards = [
-            {"id": key, "kind": kind, "text": key, "status": "proposed", "lane": "Assignment", **extra}
+            {"id": key, "kind": kind, "text": key, "status": "proposed", "lane": "Checkout", **extra}
             for key, kind, extra in [
                 ("A1", "actor", {}), ("C1", "command", {"step": 3}), ("E1", "event", {}),
                 ("P1", "policy", {}), ("C2", "command", {}), ("E2", "event", {"step": 1}),
@@ -90,17 +90,17 @@ class ProcessAuditTest(unittest.TestCase):
         links = [{"from": a, "to": b, "label": "related", "status": "proposed"} for a, b in [
             ("A1", "C1"), ("C1", "E1"), ("E1", "P1"), ("P1", "C2"), ("C2", "E2"), ("A2", "C3"),
         ]]
-        sample = dict(version=1, title="Assignment", stage="process-level",
+        sample = dict(version=1, title="Checkout", stage="process-level",
                       focus="", next="", cards=cards, links=links)
         report = self.audit(sample)
         self.assertIn("C1 → E2 — flow conflicts with steps 3 → 1", report)
-        self.assertIn("Assignment — disconnected process fragments", report)
+        self.assertIn("Checkout — disconnected process fragments", report)
         self.assertIn("A2", report)
         self.assertEqual(report, self.audit(dict(sample, links=links[::-1], cards=cards[::-1])))
 
     def test_audit_suggests_reviewing_sibling_outcomes_for_policy_coverage(self):
         sample = json.loads(EXAMPLE.read_text())
-        sample["links"].append({"from": "C1", "to": "E2", "label": "decreases available amount",
+        sample["links"].append({"from": "C1", "to": "E2", "label": "updates cart total",
                                 "status": "confirmed", "relation": "produces"})
         report = self.audit(sample)
         self.assertIn("P1, C1, E2 — review whether this sibling outcome should trigger the policy", report)
@@ -109,10 +109,10 @@ class ProcessAuditTest(unittest.TestCase):
     def test_explicit_sequence_is_distinguished_from_an_untyped_event_reference(self):
         sample = json.loads(EXAMPLE.read_text())
         cards = {card["id"]: card for card in sample["cards"]}
-        cards["E1"].update(step=2, lane="Assignment")
-        cards["E2"].update(step=1, lane="Balance")
+        cards["E1"].update(step=2, lane="Checkout")
+        cards["E2"].update(step=1, lane="Cart")
         link = next(edge for edge in sample["links"] if edge["to"] == "E2")
-        link["label"] = "Precedes according to an unconfirmed account"
+        link["label"] = "Precedes according to an unconfirmed shopper report"
         del link["relation"]
         self.assertNotIn("flow conflicts", self.audit(sample))
         link["relation"] = "precedes"
@@ -120,15 +120,15 @@ class ProcessAuditTest(unittest.TestCase):
 
     def test_temporal_and_external_entry_points_need_no_human_actor(self):
         kinds = [
-            ("E1", "event", "Scheduled settlement time reached"),
-            ("P1", "policy", "Settle eligible transactions at closing"),
-            ("C1", "command", "Request settlement"),
-            ("X1", "external", "Settlement service"),
-            ("E2", "event", "Settlement completed"),
+            ("E1", "event", "Order pickup window expired"),
+            ("P1", "policy", "Release uncollected stock at closing"),
+            ("C1", "command", "Release reserved stock"),
+            ("X1", "external", "Inventory service"),
+            ("E2", "event", "Reserved stock released"),
         ]
         cards = [{"id": key, "kind": kind, "text": text, "status": "proposed"} for key, kind, text in kinds]
         links = [{"from": a, "to": b, "label": "related", "status": "proposed"}
                  for a, b in [("E1", "P1"), ("P1", "C1"), ("C1", "X1"), ("X1", "E2")]]
-        sample = dict(version=1, title="Closing settlement", stage="process-level",
+        sample = dict(version=1, title="End-of-day stock release", stage="process-level",
                       focus="", next="", cards=cards, links=links)
         self.assertIn("No structural process warnings.", self.audit(sample))

@@ -26,4 +26,4 @@ Before closing Design Level, check **Design coverage** in Process Model and run 
 
 ## Example
 
-A term deposit can renew or pay out the same principal once. Test a payout request arriving just as renewal begins. Record the shared condition and its enforcement point before deciding which aggregate should own the behavior.
+An order can go to store pickup or be shipped. Test a request to switch to shipping just as the store releases the order for pickup. Record the shared condition and its enforcement point before deciding which aggregate should own the behavior.
