@@ -21,17 +21,21 @@ def main():
     parser.add_argument("model", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Validate the model without generating files")
+    mode.add_argument("--audit-design", action="store_true", help="Report Design evidence and example review points")
     mode.add_argument("--audit-process", action="store_true", help="Report process gaps without generating files")
     mode.add_argument("--impact", metavar="CARD", help="Trace where a domain definition is used")
     mode.add_argument("--compare", type=Path, metavar="PREVIOUS", help="Review the changes since another model")
     mode.add_argument("--migration-preview", action="store_true", help="Review a model's migration to v2")
     mode.add_argument("--migrate-v2", action="store_true", help="Export a lossless version 2 model")
     mode.add_argument("--no-board", action="store_true", help="Generate model.md without a board renderer")
+    parser.add_argument("--previous", type=Path, help="Compare Reviewed evidence with an earlier model in a Design audit")
     parser.add_argument("--scenario", help="Limit the process audit to this scenario")
     parser.add_argument("--output", type=Path, help="New model file to create when migrating")
     args = parser.parse_args()
     if args.scenario and not args.audit_process:
         parser.error("--scenario requires --audit-process")
+    if args.previous and not args.audit_design:
+        parser.error("--previous requires --audit-design")
     if args.migrate_v2 != bool(args.output):
         parser.error("--migrate-v2 and --output must be used together")
     path = args.model
@@ -48,6 +52,17 @@ def main():
                     print(prefix, finding)
                 if not findings:
                     print("No structural process warnings.")
+        elif args.audit_design:
+            from design_audit import audit_model_design
+
+            previous = read_model(args.previous) if args.previous else None
+            if previous is not None:
+                validate(previous)
+            findings = audit_model_design(model, previous)
+            for finding in findings:
+                print("Review:", finding)
+            if not findings:
+                print("No Design audit findings.")
         elif args.impact is not None:
             print(impact_report(model, args.impact))
         elif args.compare:

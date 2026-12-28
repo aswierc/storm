@@ -40,6 +40,10 @@ def document(model):
             out.extend(['', f'- **{clean(card["id"])}** · {clean(card["text"])} ({" · ".join(meta)})'])
             if card.get("originStage"):
                 out.append("  - Origin stage · " + STAGES[card["originStage"]][0])
+            if card.get("designReviewed") is True:
+                out.append("  - Design · Reviewed")
+            elif card.get("designStarted") is True:
+                out.append("  - Design · Started")
             if card.get("contextId"):
                 out.append("  - Bounded context · " + clean(card["contextId"]))
             for key, prefix in [("definition", "Definition · "), ("note", ""), ("source", "Source · ")]:
@@ -49,7 +53,8 @@ def document(model):
         out.extend(['', '## Links', ''])
         for e in model["links"]:
             relation = f' · {e["relation"]}' if "relation" in e else ""
-            out.append(f'- {clean(e["from"])} → {clean(e["to"])} · {clean(e["label"])}{relation} ({STATUS[e["status"]]})')
+            design = " · Design evidence" if e.get("design") is True else ""
+            out.append(f'- {clean(e["from"])} → {clean(e["to"])} · {clean(e["label"])}{relation}{design} ({STATUS[e["status"]]})')
     if cards:
         out.extend(['', '## Workshop graph', '', 'Dashed lines show unconfirmed or historical links.'])
         out.extend(graph(cards, model["links"]))
@@ -128,6 +133,8 @@ def scenario_sections(model):
         if "scenarioId" in refinement:
             key = refinement["scenarioId"]
             out.append(f"  - Scenario · {clean(key)} · {clean(index.scenarios[key]['name'])}")
+        if "exampleOccurrenceId" in refinement:
+            out.append("  - Example occurrence · " + clean(refinement["exampleOccurrenceId"]))
         if refinement.get("note"):
             out.append(f"  - {clean(refinement['note'])}")
         for key in refinement.get("childCardIds", ()):

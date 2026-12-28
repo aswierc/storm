@@ -7,7 +7,7 @@ import re
 
 from process_audit import RELATIONS
 from scenario import ScenarioIndex, refinement_children
-from vocabulary import KINDS, STAGES, STATUS
+from vocabulary import HANDLED_BY, KINDS, STAGES, STATUS
 
 
 V2_ARRAYS = ("scenarios", "occurrences", "connections", "refinements")
@@ -95,7 +95,7 @@ def validate_cards(cards, registry, version):
     warnings = []
     optional = ["step", "lane", "note", "source"]
     if version == 2:
-        optional.extend(["definition", "originStage", "bigPicture", "contextId"])
+        optional.extend(["definition", "originStage", "bigPicture", "contextId", "designStarted", "designReviewed"])
     for i, card in enumerate(cards):
         context = f"cards[{i}]"
         fields(card, context, ["id", "kind", "status", "text"], optional)
@@ -108,6 +108,10 @@ def validate_cards(cards, registry, version):
             need(card["originStage"] in STAGES, f"{name} — unknown originStage")
         if "bigPicture" in card:
             need(type(card["bigPicture"]) is bool, f"{name} — bigPicture must be a boolean")
+        for key in ("designStarted", "designReviewed"):
+            if key in card:
+                need(type(card[key]) is bool, f"{name} — {key} must be a boolean")
+                need(card["kind"] == "command", f"{name} — {key} is only allowed on command cards")
         if card["status"] == "confirmed" and not card.get("source", "").strip():
             warnings.append(f"{name} — confirmed card has no source")
         if card["status"] == "resolved" and not card.get("note", "").strip():
@@ -122,17 +126,24 @@ def validate_cards(cards, registry, version):
     return warnings
 
 
-def validate_edges(edges, known, scope, label):
+def validate_edges(edges, known, scope, label, *, definition_kinds=None):
     identities = set()
     for i, edge in enumerate(edges):
         context = f"{scope}[{i}]"
-        fields(edge, context, ["from", "to", "label", "status"], ["relation"])
-        text_fields(edge, context, edge.keys())
+        optional = ["relation", "design"] if definition_kinds is not None else ["relation"]
+        fields(edge, context, ["from", "to", "label", "status"], optional)
+        text_fields(edge, context, ("from", "to", "label", "status", "relation"))
+        if "design" in edge:
+            need(type(edge["design"]) is bool, f"{context} — design must be a boolean")
         source = reference(edge["from"], known, label, f"{context}.from")
         target = reference(edge["to"], known, label, f"{context}.to")
         need(edge["status"] in STATUS, f"{context} — unknown status")
-        if "relation" in edge:
-            need(edge["relation"] in RELATIONS, f"{context} — Unknown relation {edge['relation']!r}")
+        relation = edge.get("relation")
+        if relation == HANDLED_BY and definition_kinds is not None:
+            need(definition_kinds[source] == "command" and definition_kinds[target] == "aggregate",
+                 f"{context} — handled-by must link a command to an aggregate")
+        elif "relation" in edge:
+            need(relation in RELATIONS, f"{context} — Unknown relation {relation!r}")
         identity = (source, target, edge["label"].strip().casefold())
         need(identity not in identities, f"{context} — duplicate link")
         identities.add(identity)
@@ -205,7 +216,7 @@ def validate_refinements(refinements, cards, scenarios, occurrences, registry, i
     for i, refinement in enumerate(refinements):
         context = f"refinements[{i}]"
         fields(refinement, context, ["id", "parentCardId", "status"],
-               ["scenarioId", "childCardIds", "childOccurrenceIds", "note"])
+               ["scenarioId", "childCardIds", "childOccurrenceIds", "exampleOccurrenceId", "note"])
         name = register(refinement, registry, context)
         parent = reference(refinement["parentCardId"], cards, "card", f"{name}.parentCardId")
         text_fields(refinement, context, ("status", "note"), blank=("note",))
@@ -221,6 +232,12 @@ def validate_refinements(refinements, cards, scenarios, occurrences, registry, i
             child_scope = occurrences[child]["scenarioId"]
             need(scenario_id is None or child_scope == scenario_id,
                  f"{name} — child occurrence {child} belongs to {child_scope}, not {scenario_id}")
+        if "exampleOccurrenceId" in refinement:
+            example = reference(refinement["exampleOccurrenceId"], child_occurrences, "child occurrence",
+                                f"{name}.exampleOccurrenceId")
+            need(index.cards[parent]["kind"] == "event"
+                 and index.cards[occurrences[example]["cardId"]]["kind"] == "event",
+                 f"{name}.exampleOccurrenceId must link an event to another event definition")
         for child in refinement_children(refinement, index):
             if child not in children_by_parent[parent]:
                 children_by_parent[parent].add(child)
@@ -265,7 +282,9 @@ def validate(data):
     registry = set()
     warnings = validate_cards(list_field(data["cards"], "cards"), registry, version)
     cards = registry.copy()
-    validate_edges(list_field(data["links"], "links"), cards, "links", "card")
+    definition_kinds = {card["id"]: card["kind"] for card in data["cards"]} if version == 2 else None
+    validate_edges(list_field(data["links"], "links"), cards, "links", "card",
+                   definition_kinds=definition_kinds)
     if version == 2:
         scenarios, occurrences, connections, refinements = (
             list_field(data.get(field, []), field) for field in V2_ARRAYS

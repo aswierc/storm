@@ -23,3 +23,5 @@ STATUS = {
     "confirmed": "Confirmed", "proposed": "Proposed", "open": "Open",
     "disputed": "Disputed", "resolved": "Resolved", "superseded": "Superseded",
 }
+
+HANDLED_BY = "handled-by"
