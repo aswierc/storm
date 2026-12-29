@@ -417,7 +417,8 @@
   document.addEventListener("storm:coverage", filtersChanged);
 
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
+    if (document.body.classList.contains("show-context-map") || event.defaultPrevented ||
+      event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
     if (event.key === "Escape") {
       const open = event.target.closest(".popover[open], .legend[open]") || document.querySelector(".popover[open]");
       if (selection.clearSelection(true)) event.preventDefault();

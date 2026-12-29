@@ -737,7 +737,7 @@ body:has(.minimap[open]) #inspector { bottom: 206px; }
 }
 
 /* Each scenario keeps its own coordinate system and shares the board controls. */
-.process-navigation {
+:is(.process-navigation, #context-navigation) {
   grid-column: 1 / -1;
   justify-self: center;
   display: flex;
@@ -748,7 +748,7 @@ body:has(.minimap[open]) #inspector { bottom: 206px; }
   padding: 3px 4px;
   border-radius: 9px;
 }
-.process-perspectives {
+:is(.process-perspectives, .context-perspectives) {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -756,7 +756,7 @@ body:has(.minimap[open]) #inspector { bottom: 206px; }
   background: #eaf0eb;
   border-radius: 7px;
 }
-.process-perspectives button {
+:is(.process-perspectives, .context-perspectives) button {
   min-height: 30px;
   padding: 3px 9px;
   border-radius: 5px;
@@ -764,8 +764,8 @@ body:has(.minimap[open]) #inspector { bottom: 206px; }
   font-weight: 650;
   white-space: nowrap;
 }
-.process-perspectives button:hover { background: #f6f9f6; }
-.process-perspectives button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+:is(.process-perspectives, .context-perspectives) button:hover { background: #f6f9f6; }
+:is(.process-perspectives, .context-perspectives) button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .scenario-navigation {
   display: flex;
   align-items: center;
@@ -914,7 +914,7 @@ body:has(.process-navigation:not([hidden])) #inspector { top: 164px; }
 .relation-occurrence { margin-left: 6px; font-size: 10px; color: var(--muted); }
 
 @media (max-width: 700px) {
-  .process-navigation { justify-self: start; }
+  :is(.process-navigation, #context-navigation) { justify-self: start; }
   #scenario-view { max-width: min(58vw, 290px); }
   #scenario-context { left: 10px; bottom: 100px; }
   body:has(#scenario-context:not([hidden])) .board-status { --board-status-bottom: 144px; }

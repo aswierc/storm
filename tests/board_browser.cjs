@@ -8,6 +8,7 @@ const { join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 const { checkScenarios, checkLargeBoard } = require("./scenarios_browser.cjs");
+const { checkContextMap } = require("./context_browser.cjs");
 const { checkDesignBridge, checkDesignExamples } = require("./design_browser.cjs");
 
 const root = join(__dirname, "..");
@@ -329,10 +330,13 @@ async function checkStageFeedback(page, modelPath) {
   await page.keyboard.press("Escape");
 
   await switchBoard(page, "context");
+  await page.locator("#context-map").waitFor();
+  assert(await page.locator("#context-map-scenario-control").isHidden(), "A legacy workshop has no scenario overlay");
+  await page.locator("#show-context-cards").click();
   assert(await page.locator("#card-B1").isVisible());
   assert(await page.locator("#card-C1").isHidden());
   const edges = page.locator("#connections path.connection");
-  assert.equal(await edges.count(), 1, "The default map shows the direct relationship between bounded contexts");
+  assert.equal(await edges.count(), 1, "Cards shows the direct relationship between bounded contexts in Selection mode");
   assert.equal(await edges.first().locator("title").textContent(), "defines the meaning of pickup readiness for");
   const frameRoute = await edges.first().evaluate(path => {
     const bounds = node => {
@@ -808,6 +812,7 @@ async function main() {
     await checkProcess(page, directory);
     await checkProcessReturn(page, directory);
     await checkScenarios(page, directory, regenerate);
+    await checkContextMap(page, directory, regenerate);
     await checkDesignBridge(page, directory, regenerate);
     await checkDesignExamples(page, directory, regenerate);
     await checkLargeBoard(page, directory, regenerate);

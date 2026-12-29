@@ -208,6 +208,14 @@ def _toolbar(model, show_backlog):
 {_help()}
 </nav>
 <nav class="board-tabs panel" aria-label="Workshop views">{''.join(tabs)}</nav>
+<nav id="context-navigation" class="panel" aria-label="Context perspectives" hidden>
+<div class="context-perspectives" role="group" aria-label="Context perspective">
+<button type="button" id="show-context-map" aria-pressed="false">Map</button>
+<button type="button" id="show-context-cards" aria-pressed="false">Cards</button>
+</div>
+<label id="context-map-scenario-control" class="scenario-control" hidden>
+<span>Scenario</span><select id="context-map-scenario" aria-label="Context scenario"></select></label>
+</nav>
 {scenario_select}
 </header>"""
 
@@ -228,6 +236,34 @@ def _navigation(show_minimap, show_backlog):
 {_button("fit-board", "fit", "Fit to screen")}
 {_button("reset-view", "reset", "Reset view")}
 </div></nav>"""
+
+
+def _context_map():
+    return f"""<main id="context-map" aria-label="Context map" hidden>
+<section class="context-map-surface panel" aria-labelledby="context-map-title">
+<header class="context-map-top">
+<div><h2 id="context-map-title">Context map</h2>
+<p>Follow a handoff or select a context to inspect its evidence.</p></div>
+<output id="context-map-count" aria-live="polite"></output>
+</header>
+<div id="context-map-viewport" tabindex="0" role="region" aria-label="Context graph. Drag to pan. Press 1 to fit.">
+<div id="context-map-scaler"><div id="context-map-graph"></div></div>
+</div>
+<footer class="context-map-footer">
+<p>Solid for confirmed links, dashed for other statuses, and dotted for scenario crossings.</p>
+<div class="zoom-controls">
+{_button("context-map-zoom-out", "minus", "Zoom out on context map")}
+<output id="context-map-zoom" aria-label="Context map zoom"></output>
+{_button("context-map-zoom-in", "plus", "Zoom in on context map")}
+{_button("context-map-fit", "fit", "Fit context map")}
+</div></footer>
+</section>
+<aside id="context-map-inspector" class="panel" aria-labelledby="context-map-detail-title">
+<header class="inspector-header"><h2 id="context-map-detail-title"></h2>
+{_button("context-map-close", "close", "Clear context selection")}</header>
+<div id="context-map-detail"></div>
+</aside>
+</main>"""
 
 
 def render(model: dict) -> str:
@@ -257,8 +293,9 @@ def render(model: dict) -> str:
     payload = payload.replace("<", r"\u003c")
     script = "\n".join((_ASSETS / asset).read_text(encoding="utf-8")
                        for asset in ("registry.js", "views.js", "viewport.js", "connections.js",
-                                     "design.js", "selection.js", "controls.js"))
-    style = "\n".join((_ASSETS / asset).read_text(encoding="utf-8") for asset in ("board.css", "design.css"))
+                                     "design.js", "selection.js", "context.js", "controls.js"))
+    style = "\n".join((_ASSETS / asset).read_text(encoding="utf-8")
+                      for asset in ("board.css", "design.css", "context.css"))
     digest = b64encode(sha256(script.encode()).digest()).decode()
     empty = "No cards match these filters." if cards else "This board is empty."
     return f"""<!doctype html>
@@ -275,6 +312,7 @@ def render(model: dict) -> str:
  height:{plan.height}px;--note-width:{CARD_W}px;--note-height:{CARD_H}px">
 {_world(plan, cards)}
 </div><div id="board-guide" aria-hidden="true"></div></main>
+{_context_map()}
 <div id="empty" class="panel empty"{' hidden' if cards else ''}><p>{empty}</p></div>
 <details class="panel popover" id="scenario-context" hidden>
 <summary><span id="scenario-summary"></span>{_icon("chevron")}</summary>

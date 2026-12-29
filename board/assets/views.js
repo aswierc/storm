@@ -15,6 +15,7 @@
   const processKey = storageKey + ":process:" + stage;
   const preferredScope = ["design-level", "context-mapping"].includes(stage) ? ":model" : ":all";
   let activeKey = "overview";
+  let contextMapActive = false;
   let activePlan = views.overview;
   let processScope = scenarios.size ? ":all" : null;
   let allPage = 0;
@@ -255,7 +256,12 @@
       if (page > 0) return "#process/page-" + (page + 1);
       return "#process/scenarios";
     }
-    if (!id) return key === "overview" ? "" : "#" + key;
+    if (!id) {
+      if (key === "context" && window.stormContext.available) {
+        return contextMapActive ? window.stormContext.fragment() : "#context/cards";
+      }
+      return key === "overview" ? "" : "#" + key;
+    }
     return key === "overview" ? "#card-" + id : "#" + key + "/card-" + id;
   }
 
@@ -284,7 +290,7 @@
   }
 
   function saveEntry() {
-    if (!scenarios.size) return;
+    if (!scenarios.size || contextMapActive) return;
     withFragment(activeKey, window.stormSelection.getSelected(), "replaceState", window.stormViewport.getView());
   }
 
@@ -538,6 +544,7 @@
   }
 
   function activate(key, {updateURL = true, keepSelection = false,
+                         contextMap = key === "context" && window.stormContext.available,
                          scope = processPerspective === ":model" ? ":model" : scenarioScope,
                          page = scenarioPageIndex} = {}) {
     if (!hasView(key)) return;
@@ -551,11 +558,12 @@
     if (!scenarios.size) scope = null;
     page = validPage(page);
     const changedScope = key === "process" && (scope !== processScope || (scope === ":all" && page !== allPage));
-    if (key === activeKey && !changedScope) return;
+    if (key === activeKey && !changedScope && contextMap === contextMapActive) return;
     if (updateURL) saveEntry();
     selection.clearSelection(false, false);
 
     activeKey = key;
+    contextMapActive = contextMap;
     designReturn = key === "design" ? occurrence?.id ?? null : null;
     activePlan = views[key];
     scenarioFrames = [];
@@ -580,6 +588,7 @@
     renderPlan(activePlan);
     updateTabs(key);
     updateScenarioControls();
+    window.stormContext.show(key === "context", contextMapActive);
     let cameraScope = "";
     if (isOccurrenceView()) cameraScope = scope === ":all" ? "page/" + allPage : "scenario/" + scope;
     else if (key === "process" && scope === ":model") cameraScope = "model";
@@ -587,7 +596,7 @@
     window.stormConnections.setBoard(key, members, activePlan.flow, isOccurrenceView());
     document.dispatchEvent(new CustomEvent("storm:board"));
     let retained = null;
-    if (keepSelection && selected && (scenarios.size || (previousKey === "design" || key === "design"))) {
+    if (!contextMap && keepSelection && selected && (scenarios.size || (previousKey === "design" || key === "design"))) {
       if (members.has(selected)) retained = selected;
       else if (members.has(cardId)) retained = cardId;
       else if (members.has(preferred)) retained = preferred;
@@ -620,12 +629,12 @@
     if (!byId.has(id)) return;
     const target = cardView(key, id);
     const scope = target === "process" && scenarios.size ? ":model" : processScope;
-    const switching = target !== activeKey || (target === "process" && scope !== processScope);
+    const switching = contextMapActive || target !== activeKey || (target === "process" && scope !== processScope);
     const update = options.updateURL ?? switching;
     const returning = options.returnOccurrence !== undefined ? options.returnOccurrence
       : occurrences.get(selection.getSelected())?.id ?? designReturn;
     if (update) saveEntry();
-    if (switching) activate(target, {updateURL: false, scope});
+    if (switching) activate(target, {updateURL: false, scope, contextMap: false});
     if (target === "design") designReturn = returning;
     selection.select(id, {jump: true, ...options, syncURL: !scenarios.size && options.syncURL !== false});
     if (update) withFragment(target, id, "pushState");
@@ -644,6 +653,17 @@
     }
     const selection = window.stormSelection;
     const camera = window.stormViewport;
+    const contextRoute = window.stormContext.resolve(hash);
+    if (contextRoute) {
+      window.stormContext.setScope(contextRoute);
+      activate("context", {updateURL: false, contextMap: true});
+      return;
+    }
+    if (hash === "#context/cards" || hash === "#context/map") {
+      activate("context", {updateURL: false, contextMap: false});
+      selection.clearSelection(false, false);
+      return;
+    }
     const state = history.state?.stormEntry;
     const entry = scenarios.size && state?.stage === stage ? state : null;
     const saved = entry?.camera;
@@ -715,7 +735,7 @@
     route(true);
     window.addEventListener("hashchange", () => route());
     document.addEventListener("storm:save-camera", ({detail}) => {
-      if (!scenarios.size) return;
+      if (!scenarios.size || contextMapActive) return;
       try {
         history.replaceState({...history.state, stormEntry: historyEntry(detail)}, "");
       } catch {
@@ -728,6 +748,8 @@
 
   window.stormViews = {
     start, openCard, openScenario, fragment, withFragment, designFragment, viewNames, hasCard, cardView,
+    openContextMap: () => activate("context", {contextMap: true}),
+    openContextCards: () => activate("context", {contextMap: false}),
     returnOccurrence(cardId) {
       return activeKey === "design" && occurrences.get(designReturn)?.cardId === cardId ? designReturn : null;
     },

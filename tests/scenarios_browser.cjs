@@ -254,7 +254,7 @@ async function checkPerspectives(page, directory, regenerate) {
   const viewport = page.viewportSize();
   await page.setViewportSize({width: 390, height: 780});
   await page.goto(designUrl + "#process/scenarios");
-  const navigationBounds = await page.locator(".process-navigation").boundingBox();
+  const navigationBounds = await page.getByRole("navigation", {name: "Process perspectives"}).boundingBox();
   assert(navigationBounds.x >= 0 && navigationBounds.x + navigationBounds.width <= 390,
     "Process perspective and scenario controls fit a narrow screen");
   for (const control of [scenarios, general, dropdown]) assert(await control.isVisible());

@@ -68,6 +68,16 @@ Business requirements, events, scenario examples, and unclassified questions sta
 
 Run `--audit-design` to review design evidence and refinements before closing the stage. Its findings help the facilitator clarify recorded relationships and review coverage without writing to the model.
 
+## Context mapping
+
+Describe each context's responsibilities and decision authority on its `context` card. Assign definitions with `contextId` where ownership has been established. Give each local meaning its own `term` definition. Link a decision or Hot Spot to the affected contexts to preserve evidence and mark open questions.
+
+Use a direct link between context cards to record a relationship. When the relationship describes strategic influence, put the context that defines the meaning upstream and explain who adapts in the label or a linked decision. A scenario crossing follows the recorded connection between two occurrences assigned to different contexts. A crossing can have a different direction from strategic influence. It records an exchange specific to that scenario.
+
+**Context → Map** shows links and scenario crossings with their recorded direction. Its scenario selector highlights exchanges in the selected case. **Context → Cards** retains the detailed view for inspecting definitions. The map uses the existing model fields. Older workshops without scenario assignments can still show their recorded context links.
+
+Run `--audit-context` to review unclear responsibilities, potentially conflicting local meanings, and scenario crossings without direct context links. Findings are advisory and leave the model unchanged.
+
 ## Check, inspect and compare
 
 From a repository checkout run the CLI with the path to your workshop model.
@@ -76,6 +86,7 @@ From a repository checkout run the CLI with the path to your workshop model.
 python3 storm/workshop.py model.json --check
 python3 storm/workshop.py model.json --audit-process
 python3 storm/workshop.py model.json --audit-process --scenario S2
+python3 storm/workshop.py model.json --audit-context
 python3 storm/workshop.py model.json --impact E8
 python3 storm/workshop.py model.json --compare previous-model.json
 python3 storm/workshop.py model.json --no-board

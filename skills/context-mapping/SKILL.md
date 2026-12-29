@@ -18,26 +18,26 @@ Follow the [workshop guide](references/workshop.md). Use stage `context-mapping`
 
 ## Instructions
 
-1. Pick one handoff or disputed term. Ask one question at a time. Test meanings, rules and lifecycles on both sides with the same case.
-2. Propose each `context` from evidence. Note responsibilities and limits of authority. Keep distinct definitions when the same name has different meanings in two contexts. In v2, set `contextId` where the definition's owning context is established. Keep unknown outside models `external`.
-3. For one exchange, find who defines its meaning, who must adapt and who translates. Link upstream → downstream with the subject and influence. Describe mutual influence explicitly. If unclear, link a Hot Spot to both sides.
-4. Link a `decision` to both contexts. Capture the fact, owner, effective time, guarantees and impact of missing confirmation. Name collaboration patterns only with evidence.
-5. Replay the relationship from each side. Open the scenarios that cross a context boundary and inspect their local connections. Capture who translated the meaning, which guarantees apply, and where the translation fails. Distinguish current dependencies from proposed boundaries.
+1. Inspect Process Model, scenario occurrences, and Design evidence. Pick one handoff, disputed term, change in lifecycle, or change in who decides or enforces a rule. Ask one open question per turn.
+2. Test the same case on both sides. Propose a `context` card when the evidence supports a distinct model. Treat teams, APIs, and deployments as clues. Verify the boundary with a concrete change in meaning or responsibility. Record what the context owns and where that authority ends. In v2, assign `contextId` when ownership is established. Keep distinct `term` cards for different meanings of the same word. Represent an outside system as `external` while its model remains unknown.
+3. For each handoff, establish who defines the fact, who adapts when it changes, and who translates it. Record the agreed direction of influence with a context-to-context link. Record a specific exchange in the scenario's occurrence connections. Describe mutual influence explicitly. If both sides claim ownership, ask whose definition prevailed when they last disagreed. Record unresolved ownership in an open Hot Spot linked to the relevant contexts.
+4. Link a `decision` to the affected contexts. Capture the fact, owner, effective time, guarantees, and outcome if confirmation is delayed or absent. Use a collaboration pattern only when there is evidence of how the contexts work together.
+5. Replay a normal case and a variant, such as a late confirmation, refused permission, or withdrawn approval. Inspect the exact occurrences across the boundary and verify each side's interpretation. Return to Process or Design when the evidence changes a meaning or responsibility.
+6. Review **Context → Map** for exchanges and **Context → Cards** for definitions. Preserve proposals and disputes alongside confirmed decisions. Update the model and regenerate the board after each agreed change.
 
-Move between **Process Model**, scenario occurrences, and Design evidence to test the context boundary against recurring behavior, concrete examples, and consistency rules. Revisit earlier views when a boundary changes the meaning or responsibility of a shared definition.
+## Evidence for collaboration patterns
 
-## Examples
+- **Customer–Supplier** applies when the upstream context takes the downstream context's requirements into its planning.
+- **Partnership** applies when both sides coordinate changes and depend on each other succeeding.
+- **Published Language** requires a documented shared vocabulary and format that the participants use to exchange information.
+- **Open Host Service** provides a defined integration protocol to multiple consumers.
+- **Anti-Corruption Layer** translates upstream concepts into the downstream model and shields its rules from upstream changes.
+- **Separate Ways** applies when the participants deliberately choose independent solutions without integration.
 
-Customer Notifications asks Order Fulfillment whether an order is ready for pickup. If Fulfillment defines “ready for pickup” and Notifications must adapt, draw Order Fulfillment → Customer Notifications, even though the query travels the other way.
+## Example
 
-## Limitations
+Ticketing issues admission after Seat Inventory confirms a reservation. Ask what should happen when a confirmation arrives at the hold deadline. Test the answer with both models and record a Hot Spot if the deciding timestamp remains unresolved.
 
-Call direction cannot prove model ownership. A team, API or deployment alone cannot establish a context.
+## Review
 
-## Available Scripts
-
-Use `scripts/workshop.py` with the shared runtime to validate the model and render the context map.
-
-## Troubleshooting
-
-If both teams claim ownership, ask whose definition prevailed the last time they disagreed. Keep the direction open until then.
+Use `scripts/workshop.py <model.json> --audit-context` to review unclear responsibilities, local meanings, handoffs, and open Hot Spots. Resolve findings with workshop evidence. Use `--impact <card-id>` to inspect dependents before changing a shared definition. Use the workshop guide to validate and regenerate the board.

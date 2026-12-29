@@ -522,7 +522,8 @@
   }
 
   document.addEventListener("keydown", event => {
-    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||
+    if (document.body.classList.contains("show-context-map") ||
+        event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing ||
         event.target.closest("input, select, textarea, [contenteditable=true]")) return;
     const key = event.key;
     if (key === " ") {

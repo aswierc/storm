@@ -344,6 +344,14 @@
     field(fields, "Source", card.source);
     field(fields, "Notes", card.note);
     content.replaceChildren(element("p", card.text, "full-text"));
+    if (card.kind === "context") {
+      const location = window.stormContext.nodeLink(card.id);
+      if (location) {
+        const mapLink = element("a", "View on context map ↗", "context-card-map-link");
+        mapLink.href = location;
+        content.append(mapLink);
+      }
+    }
     if (card.contextId) {
       const link = element("a", byId.get(card.contextId).text);
       link.href = views.fragment("context", card.contextId);
