@@ -154,19 +154,43 @@
     return {x: area.left + area.w / 2 - x * scale, y: area.top + area.h / 2 - y * scale, scale};
   }
 
-  function fit(bounds, maximum = 1, overviewFit = false) {
-    const area = usableArea();
-    let scale = Math.min(maximum, area.w / bounds.w, area.h / bounds.h);
+  function fit(bounds, maximum = 1, overviewFit = false, reserveLegend = false) {
+    let area = usableArea();
+    const scaleToFit = area => Math.min(maximum, area.w / bounds.w, area.h / bounds.h);
+    let scale = scaleToFit(area);
     if (overviewFit && scale < .55 && area.w > 480) {
       area.left = 112;
       area.w = area.right - area.left;
-      scale = Math.min(maximum, area.w / bounds.w, area.h / bounds.h);
+      scale = scaleToFit(area);
+    }
+    const legend = reserveLegend && document.querySelector(".legend[open] .flyout");
+    if (legend) {
+      const rect = legend.getBoundingClientRect();
+      const viewportRect = viewport.getBoundingClientRect();
+      const top = rect.top - viewportRect.top;
+      const right = rect.right - viewportRect.left;
+      const target = centerAt(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2, scale, area);
+      const overlapsLegend = [...visibleIds].some(id => {
+        const card = notes.get(id);
+        return target.x + card.x * scale < right && target.y + (card.y + card.h) * scale > top;
+      });
+      if (overlapsLegend) {
+        const above = {...area, bottom: top - 12, h: top - 12 - area.top};
+        const beside = {...area, left: right + 12, w: area.right - right - 12};
+        const best = [above, beside]
+          .filter(candidate => candidate.w >= 80 && candidate.h >= 80)
+          .sort((a, b) => scaleToFit(b) - scaleToFit(a))[0];
+        if (best) {
+          area = best;
+          scale = scaleToFit(area);
+        }
+      }
     }
     setView(centerAt(bounds.x + bounds.w / 2, bounds.y + bounds.h / 2, scale, area));
   }
 
-  function fitAll() {
-    fit({x: 0, y: 0, w: width, h: height}, 1, true);
+  function fitAll(reserveLegend = false) {
+    fit({x: 0, y: 0, w: width, h: height}, 1, true, reserveLegend);
   }
 
   function fitIfOffscreen() {
@@ -458,7 +482,7 @@
 
   bind("zoom-in", () => zoomBy(1.25));
   bind("zoom-out", () => zoomBy(1 / 1.25));
-  bind("fit-board", fitAll);
+  bind("fit-board", () => fitAll(true));
   bind("fit-selection", () => fitCards(selectionIds));
   bind("reset-view", () => setView(initialView()));
   bind("previous-step", () => moveStep(-1));
@@ -510,7 +534,7 @@
     }
     const shortcut = {
       "+": () => zoomBy(1.25), "=": () => zoomBy(1.25), "-": () => zoomBy(1 / 1.25),
-      "0": () => setView(initialView()), "1": fitAll, "2": () => fitCards(selectionIds)
+      "0": () => setView(initialView()), "1": () => fitAll(true), "2": () => fitCards(selectionIds)
     }[key];
     if (shortcut) {
       event.preventDefault();

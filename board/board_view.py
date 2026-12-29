@@ -43,6 +43,7 @@ _ICON_PATHS = {
     "focus": '<circle cx="8" cy="8" r="4.5"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"/>',
     "links": '<path d="M6.5 9.5l3-3m-4.9 1.2-1.6 1.6a2.6 2.6 0 0 0 3.7 3.7l1.5-1.5m-.4-7 1.5-1.5A2.6 2.6 0 1 1 13 6.7l-1.6 1.6"/>',
     "help": '<circle cx="8" cy="8" r="6"/><path d="M6.2 6a1.8 1.8 0 1 1 3.3 1c-.7.8-1.5.8-1.5 1.8m0 2.2h.01"/>',
+    "legend": '<rect x="2.5" y="2.5" width="4" height="4" rx=".7"/><path d="M9 4.5h4.5"/><rect x="2.5" y="9.5" width="4" height="4" rx=".7"/><path d="M9 11.5h4.5"/>',
     "chevron": '<path d="m4 6 4 4 4-4"/>',
     "left": '<path d="m9.5 3.5-4.5 4.5 4.5 4.5"/>',
     "right": '<path d="M6.5 3.5 11 8l-4.5 4.5"/>',
@@ -72,20 +73,26 @@ def _legend():
     types = []
     for kind, (prefix, hint) in _CARD_GUIDE.items():
         label, color = KINDS[kind]
-        types.append(f'<li><code style="background:{color}">{prefix}1</code>'
-                     f'<div><strong>{label}</strong><small>{hint}</small></div></li>')
+        types.append(f'<li><button type="button" data-legend-kind="{kind}" title="{hint}">'
+                     f'<code style="background:{color}" aria-hidden="true">{prefix}</code>'
+                     f'<span>{label}</span></button></li>')
     states = "".join(f'<li><span class="status {key}">{label}</span>'
                      f'<small>{_STATUS_GUIDE[key]}</small></li>' for key, label in STATUS.items())
-    return (f'<details class="legend popover"><summary title="Legend">{_icon("help")}'
-            '<span class="sr-only">Legend</span></summary>'
-            f'<div class="flyout"><h2>Card types</h2><ul>{"".join(types)}</ul>'
+    return (f'<details class="legend panel"><summary>{_icon("legend")}<span>Legend</span>{_icon("chevron")}</summary>'
+            f'<div class="flyout"><ul class="legend-types">{"".join(types)}</ul>'
+            f'<details class="legend-status"><summary>Statuses {_icon("chevron")}</summary>'
+            f'<ul class="states">{states}</ul></details></div></details>')
+
+
+def _help():
+    return (f'<details class="help popover"><summary title="Help" aria-label="Help">{_icon("help")}</summary>'
+            '<div class="flyout"><h2>Navigation</h2><p>Drag the board to pan. Hold Space to drag over cards. '
+            'Pinch or use Ctrl/⌘ + wheel to zoom. Press / to search, 1 to fit, 2 to fit selection, '
+            '0 to reset, F for Focus, and Esc to clear selection.</p>'
             '<p class="timeline-legend">A dashed border marks a card without a step, shown near a related timeline card.</p>'
             '<p class="process-legend">Flow shows recorded process connections. A dotted gray arrow between '
             'events marks a recorded link with unspecified meaning. Dashed arrows flag unconfirmed or historical links.</p>'
-            f'<h2>Statuses</h2><ul class="states">{states}</ul>'
-            '<h2>Navigation</h2><p>Drag the board to pan. Hold Space to drag over cards. '
-            'Pinch or use Ctrl/⌘ + wheel to zoom. Press / to search, 1 to fit, 2 to fit selection, '
-            '0 to reset, F for Focus, and Esc to clear selection.</p></div></details>')
+            '</div></details>')
 
 
 def _focus(text, by_id, scenarios, occurrences):
@@ -198,7 +205,7 @@ def _toolbar(model, show_backlog):
 <option value="flow" disabled hidden>Flow</option><option value="selection" selected>Selection</option>
 <option value="all">All</option></select>
 </label>
-{_legend()}
+{_help()}
 </nav>
 <nav class="board-tabs panel" aria-label="Workshop views">{''.join(tabs)}</nav>
 {scenario_select}
@@ -274,8 +281,10 @@ def render(model: dict) -> str:
 <div class="flyout" id="scenario-body"></div></details>
 {context}
 <div class="board-status"><output id="count" aria-live="polite"></output>
+<div class="board-status-controls">
 <button id="toggle-unassigned" class="panel" type="button" aria-expanded="false" hidden>
-{_icon("backlog")}<span>Unassigned</span>{_icon("chevron")}</button></div>
+{_icon("backlog")}<span>Unassigned</span>{_icon("chevron")}</button>
+{_legend()}</div></div>
 {_navigation(len(cards) >= 60, plan.backlog_y is not None)}
 <aside id="inspector" class="panel" aria-labelledby="inspector-title" hidden>
 <header class="inspector-header"><h2 id="inspector-title">Card details</h2>

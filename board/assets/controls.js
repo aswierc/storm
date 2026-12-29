@@ -26,6 +26,13 @@
   const backlogToggle = find("toggle-backlog");
   const settingsKey = "storm:tools:v1:" + location.pathname;
   const processFilterKey = settingsKey + ":process:" + window.stormData.stage;
+  const world = find("world");
+  const legend = document.querySelector(".legend");
+  const legendKey = settingsKey + ":legend";
+  const legendTypes = [...legend.querySelectorAll("[data-legend-kind]")].map(button => {
+    const swatch = button.querySelector("code");
+    return {button, swatch, defaultColor: swatch.style.backgroundColor};
+  });
   const definitionText = new Map([...definitions.values()].map(card => [card.id,
     [card.id, card.text, card.definition, card.source, card.note, card.lane].filter(Boolean).join(" ")
   ]));
@@ -49,6 +56,8 @@
   let matchingBacklogIds = [];
   let filterScope = "shared";
   const filtersByScope = new Map();
+  let visibleByKind = new Map();
+  let legendHighlights = [];
 
   function countOf(count, singular, plural) {
     return count + " " + (count === 1 ? singular : plural);
@@ -59,6 +68,26 @@
       return action();
     } catch {
       return fallback;
+    }
+  }
+
+  function showLegendKind(kind) {
+    for (const note of legendHighlights) note.classList.remove("legend-highlight");
+    legendHighlights = legend.open ? visibleByKind.get(kind) || [] : [];
+    if (legendHighlights.length) world.dataset.legendKind = kind;
+    else delete world.dataset.legendKind;
+    for (const note of legendHighlights) note.classList.add("legend-highlight");
+  }
+
+  function updateLegend() {
+    for (const {button, swatch, defaultColor} of legendTypes) {
+      const entries = visibleByKind.get(button.dataset.legendKind) || [];
+      button.closest("li").hidden = visibleByKind.size > 0 && !entries.length;
+      if (!legend.open) continue;
+      const sample = entries.find(note => note.classList.contains("design-rule")) ||
+        entries.find(note => note.dataset.state !== "resolved") || entries[0];
+      swatch.style.backgroundColor = sample
+        ? getComputedStyle(sample.firstElementChild).backgroundColor : defaultColor;
     }
   }
 
@@ -116,6 +145,8 @@
   }
 
   function applyFilters() {
+    showLegendKind();
+    visibleByKind = new Map();
     const query = search.value.trim();
     const folded = query.toLocaleLowerCase("en");
     const members = views.membership();
@@ -161,6 +192,8 @@
       note.hidden = !shown;
       if (shown) {
         visible.add(id);
+        if (!visibleByKind.has(card.kind)) visibleByKind.set(card.kind, []);
+        visibleByKind.get(card.kind).push(note);
         (inBacklog ? backlogIds : timelineIds).push(id);
       }
     }
@@ -242,6 +275,7 @@
     toggleUnassigned.hidden = !sectionToggle || !parked.size;
     toggleUnassigned.setAttribute("aria-expanded", String(!collapsed));
     toggleUnassigned.querySelector("span").textContent = parkedLabel + " " + parked.size;
+    updateLegend();
   }
 
   function filtersChanged() {
@@ -272,6 +306,31 @@
     }
     if (typeof settings.minimap === "boolean") document.querySelector(".minimap").open = settings.minimap;
     setBacklogCollapsed(settings.backlogCollapsed === true);
+  }
+
+  legend.open = storage(() => localStorage.getItem(legendKey) === "open", false);
+  legend.addEventListener("toggle", () => {
+    storage(() => localStorage.setItem(legendKey, legend.open ? "open" : "closed"));
+    if (legend.open) updateLegend();
+    else showLegendKind();
+  });
+  for (const {button} of legendTypes) {
+    const legendKind = button.dataset.legendKind;
+    const show = () => showLegendKind(legendKind);
+    const clear = () => {
+      if (world.dataset.legendKind === legendKind) showLegendKind();
+    };
+    button.addEventListener("pointerenter", event => {
+      if (event.pointerType !== "touch") show();
+    });
+    button.addEventListener("pointerleave", () => {
+      if (!button.matches(":focus-visible")) clear();
+    });
+    button.addEventListener("focus", () => {
+      if (button.matches(":focus-visible")) show();
+    });
+    button.addEventListener("blur", clear);
+    button.addEventListener("click", show);
   }
 
   searchForm.addEventListener("submit", event => {
@@ -360,7 +419,7 @@
   document.addEventListener("keydown", event => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return;
     if (event.key === "Escape") {
-      const open = event.target.closest(".popover[open]") || document.querySelector(".popover[open]");
+      const open = event.target.closest(".popover[open], .legend[open]") || document.querySelector(".popover[open]");
       if (selection.clearSelection(true)) event.preventDefault();
       else if (open) {
         open.open = false;

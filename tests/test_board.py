@@ -212,14 +212,23 @@ class BoardTest(unittest.TestCase):
         page = self.board("")
         root = BoardHTML(page).root
         legend, = by_class(root, "legend", "details")
+        status, = by_class(root, "board-status")
+        toolbar, = by_class(root, "toolbar", "nav")
+        help_panel, = by_class(toolbar, "help", "details")
+        self.assertIn(legend, list(status.iter("details")))
+        self.assertNotIn(legend, list(toolbar.iter("details")))
+        self.assertNotIn("open", legend.attrib)
         self.assertIn("Legend", "".join(legend.find("summary").itertext()))
+        self.assertEqual(help_panel.find("summary").get("aria-label"), "Help")
+        self.assertIn("Drag the board to pan", "".join(help_panel.itertext()))
         self.assertNotIn("hidden", root.find(".//*[@id='empty']").attrib)
         self.assertIn("hidden", root.find(".//*[@id='go-backlog']").attrib)
         legend_text = "".join(legend.itertext())
-        colors = {code.get("style") for code in legend.iter("code")}
-        for label, color in KINDS.values():
+        kinds = {button.get("data-legend-kind"): button for button in legend.iter("button")}
+        self.assertEqual(set(kinds), set(KINDS))
+        for kind, (label, color) in KINDS.items():
             self.assertIn(label, legend_text)
-            self.assertIn(f"background:{color}", colors)
+            self.assertEqual(kinds[kind].find("code").get("style"), f"background:{color}")
         for status in STATUS.values():
             self.assertIn(status, legend_text)
 

@@ -65,6 +65,8 @@ A confirmed `exampleOccurrenceId` can move a historical example out of the Desig
 
 Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append a fragment such as `#process/model/card-C1` or `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
 
+Open **Legend** in the lower left and hover or focus a card type to highlight its cards. The board remembers whether the legend is open.
+
 | Key or gesture | Action |
 | --- | --- |
 | Drag, Space + drag, or two-finger scroll | Pan |

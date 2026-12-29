@@ -152,6 +152,129 @@ async function switchBoard(page, key) {
   await paint(page);
 }
 
+async function checkLegend(page, directory) {
+  const folder = join(directory, "legend");
+  mkdirSync(folder);
+  const model = JSON.parse(readFileSync(join(root, "examples", "gift-box.json")));
+  model.cards.push({id: "R1", kind: "requirement", text: "Each item needs a free slot", status: "confirmed",
+    source: "Fictional workshop"});
+  model.links.push({from: "C1", to: "R1", label: "needs", status: "confirmed"});
+  const modelPath = join(folder, "model.json");
+  const boardURL = pathToFileURL(join(folder, "board.html")).href;
+  regenerate(modelPath, Buffer.from(JSON.stringify(model)));
+  await page.goto(boardURL + "#process/scenario-S3");
+
+  const legend = page.locator(".board-status .legend");
+  const toggle = legend.locator(":scope > summary");
+  const rows = legend.locator("[data-legend-kind]");
+  const displayedRows = legend.locator("[data-legend-kind]:visible");
+  const flyout = legend.locator(":scope > .flyout");
+  const world = page.locator("#world");
+  const notes = world.locator("article.note:visible");
+  const events = world.locator('article.note[data-kind="event"]:visible');
+  const eventRow = legend.locator('[data-legend-kind="event"]');
+  const highlights = world.locator(".note.legend-highlight:visible");
+  const activeKind = () => world.getAttribute("data-legend-kind");
+  const assertCurrentTypes = async () => {
+    const kinds = new Set(await notes.evaluateAll(cards => cards.map(card => card.dataset.kind)));
+    const labels = await displayedRows.evaluateAll(buttons => buttons.map(button => button.dataset.legendKind));
+    assert.deepEqual(labels.sort(), [...kinds].sort(), "The legend reflects the displayed cards");
+  };
+  assert.equal(await legend.getAttribute("open"), null, "The legend starts collapsed");
+  await toggle.click();
+  await assertCurrentTypes();
+  assert.equal(await events.count(), 3);
+
+  await eventRow.hover();
+  assert.equal(await activeKind(), "event");
+  assert.equal(await highlights.count(), 3, "Hover highlights all occurrences of the event type");
+  assert.equal(await world.locator('.note.legend-highlight[data-kind="event"]:visible').count(), 3);
+  assert(await highlights.first().locator(".note-hit").evaluate(card => {
+    const style = getComputedStyle(card);
+    return style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+  }), "Highlighted cards have a visible outline");
+  await page.locator("#fit-board").hover();
+  assert.equal(await activeKind(), null);
+  assert.equal(await highlights.count(), 0);
+
+  await toggle.focus();
+  await page.keyboard.press("Tab");
+  const focusedRow = displayedRows.first();
+  assert(await focusedRow.evaluate(button => button === document.activeElement));
+  assert.equal(await activeKind(), await focusedRow.getAttribute("data-legend-kind"));
+  await page.locator("#search").focus();
+  assert.equal(await activeKind(), null, "Moving keyboard focus away clears the preview");
+
+  await page.locator("#fit-board").click();
+  await page.locator("#occurrence-O308 .note-hit").click();
+  assert(await legend.evaluate(panel => panel.open), "Selecting a card keeps the legend pinned");
+  await eventRow.hover();
+  assert(await page.locator("#occurrence-O308.selected").isVisible(), "Preview preserves selection");
+  await page.locator("#close-inspector").click();
+  await page.locator(".filters summary").click();
+  await page.locator("#kind").selectOption("command");
+  await assertCurrentTypes();
+  await page.locator(".help summary").click();
+  assert(await legend.evaluate(panel => panel.open), "The pinned legend stays open alongside Help");
+  await page.locator(".help summary").click();
+  await page.locator(".filters summary").click();
+  await page.locator("#kind").selectOption("");
+  await page.locator(".filters summary").click();
+
+  await switchBoard(page, "design");
+  await assertCurrentTypes();
+  const background = element => element.evaluate(node => getComputedStyle(node).backgroundColor);
+  const rule = page.locator("#card-R1.design-rule .note-hit");
+  assert(await rule.isVisible());
+  assert.equal(await background(legend.locator('[data-legend-kind="requirement"] code')), await background(rule),
+    "The requirement swatch uses the Design card color");
+  assert.equal(await activeKind(), null);
+  await page.reload();
+  await displayedRows.first().waitFor();
+  assert(await legend.evaluate(panel => panel.open), "The legend stays expanded after refreshing");
+
+  const desktop = page.viewportSize();
+  for (const viewport of [desktop, {width: 390, height: 780}]) {
+    await page.setViewportSize(viewport);
+    const panel = await flyout.boundingBox();
+    assert(panel && panel.x >= 0 && panel.y >= 0 &&
+      panel.x + panel.width <= viewport.width && panel.y + panel.height <= viewport.height,
+      "The open legend fits the screen");
+    const count = await page.locator("#count").boundingBox();
+    assert(count && panel.y + panel.height <= count.y, "Legend leaves the card count clear");
+    const backlog = page.locator("#toggle-unassigned");
+    if (await backlog.isVisible()) {
+      const box = await backlog.boundingBox();
+      assert(panel.y + panel.height <= box.y, "Legend leaves the Backlog control clear");
+    }
+  }
+  await page.goto(boardURL + "#process/scenario-S3");
+  await page.locator("#fit-board").click();
+  await paint(page);
+  const panel = await flyout.boundingBox();
+  assert(panel && await notes.count() > 0);
+  const inside = await notes.evaluateAll((cards, panel) => cards.map(card => card.getBoundingClientRect())
+    .every(rect => rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight &&
+      (rect.right <= panel.x || rect.left >= panel.x + panel.width ||
+        rect.bottom <= panel.y || rect.top >= panel.y + panel.height)), panel);
+  assert(inside, "Fit board keeps scenario cards in view and clear of the pinned legend on a phone");
+  await page.setViewportSize(desktop);
+  await page.locator("#fit-board").click();
+  await toggle.click();
+  await paint(page);
+  await page.reload();
+  assert.equal(await legend.getAttribute("open"), null, "Collapsing the legend persists after refreshing");
+
+  const empty = {version: 1, title: "Gift box planning", stage: "process-level",
+    focus: "", next: "", cards: [], links: []};
+  regenerate(modelPath, Buffer.from(JSON.stringify(empty)));
+  await page.goto(boardURL + "#overview");
+  await page.reload();
+  await toggle.click();
+  assert(await rows.count() > 0);
+  assert.equal(await displayedRows.count(), await rows.count(), "An empty board shows the complete color key");
+}
+
 async function checkStageFeedback(page, modelPath) {
   const model = JSON.parse(fixture);
   delete model.cards.find(card => card.id === "C1").step;
@@ -688,6 +811,7 @@ async function main() {
     await checkDesignBridge(page, directory, regenerate);
     await checkDesignExamples(page, directory, regenerate);
     await checkLargeBoard(page, directory, regenerate);
+    await checkLegend(page, directory);
     assert.deepEqual(errors, []);
     assert.deepEqual(externalRequests, []);
     console.log("Offline board browser checks passed.");
