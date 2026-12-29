@@ -6,6 +6,8 @@ from math import ceil, sqrt
 
 from board_layout import _neighbors, stage_layouts
 from command_design import command_design
+from context_layout import context_layout
+from context_mapping import context_mapping, scenario_crossings
 from design_projection import confirmed_design_examples, project_design_model
 from process_audit import flow_kind
 from process_layout import ProcessLayout, process_layout
@@ -64,18 +66,6 @@ def _big_picture_cards(cards, index):
     return visible
 
 
-def _crossings(projected, edges):
-    """Expose recorded edges across contexts as local evidence, without adding links."""
-    contexts = {card["id"]: card.get("contextId", card["cardId"] if card["kind"] == "context" else None)
-                for card in projected}
-    crossings = []
-    for edge in edges:
-        source, target = contexts[edge["from"]], contexts[edge["to"]]
-        if source and target and source != target:
-            crossings.append(dict(edge, fromContextId=source, toContextId=target))
-    return crossings
-
-
 def _frame_at(frame, dx, dy):
     name, x, y, width, height = frame
     return (name, x + dx, y + dy, width, height)
@@ -111,16 +101,20 @@ def _all_processes(plans):
 def project_board(model):
     """Project definition views and exact, independent occurrence paths."""
     cards, links = model["cards"], model["links"]
-    if model.get("version", 1) == 1:
-        return stage_layouts(cards, links), {}
-
     index = ScenarioIndex(model)
+    crossings = {key: scenario_crossings(index, key) for key in index.scenarios}
+    context = context_mapping(model, index, crossings)
+    context_projection = {"contextMap": context_layout(context)} if context["nodes"] else {}
+    if model.get("version", 1) == 1:
+        return stage_layouts(cards, links), context_projection
+
     scenarios = model.get("scenarios", [])
     connections = model.get("connections", [])
     refinements = model.get("refinements", [])
     confirmed_examples = confirmed_design_examples(model, index)
     design_cards, design_links, examples = project_design_model(model, index, confirmed=confirmed_examples)
     metadata = {
+        **context_projection,
         "commandDesign": command_design(dict(model, cards=design_cards, links=design_links)),
         "designExamples": examples,
         "designExampleRefinementIds": list(confirmed_examples),
@@ -147,14 +141,13 @@ def project_board(model):
     edge_indices = defaultdict(list)
     for position, edge in enumerate(connections):
         edge_indices[index.occurrences[edge["from"]]["scenarioId"]].append(position)
-    plans, crossings = {}, {}
+    plans = {}
     for scenario in scenarios:
         key = scenario["id"]
         local_cards, local_edges = index.project(key)
         plan = process_layout(local_cards, local_edges, _neighbors(local_edges), scenario=True)
         plan.flow = {edge_indices[key][edge_index]: category for edge_index, category in plan.flow.items()}
         plans[key] = plan
-        crossings[key] = _crossings(local_cards, local_edges)
 
     metadata["viewLinks"]["process"] = process_links
     metadata.update({

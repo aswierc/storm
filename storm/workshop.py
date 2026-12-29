@@ -21,6 +21,7 @@ def main():
     parser.add_argument("model", type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="Validate the model without generating files")
+    mode.add_argument("--audit-context", action="store_true", help="Report context mapping review points")
     mode.add_argument("--audit-design", action="store_true", help="Report Design evidence and example review points")
     mode.add_argument("--audit-process", action="store_true", help="Report process gaps without generating files")
     mode.add_argument("--impact", metavar="CARD", help="Trace where a domain definition is used")
@@ -52,6 +53,14 @@ def main():
                     print(prefix, finding)
                 if not findings:
                     print("No structural process warnings.")
+        elif args.audit_context:
+            from context_mapping import audit_model_context
+
+            findings = audit_model_context(model)
+            for finding in findings:
+                print("Review:", finding)
+            if not findings:
+                print("No Context Mapping audit findings.")
         elif args.audit_design:
             from design_audit import audit_model_design
 
