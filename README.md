@@ -10,6 +10,8 @@ Storm maintains a shared domain model and automatically generates an interactive
 
 ![Storm EventStorming board showing a fictional shopping cart process with coupons and order confirmation](docs/images/storm-board.png)
 
+Explore [workshop examples](examples/README.md) with JSON models and ready-to-open boards for retail, theater and media.
+
 ## Install
 
 Storm requires Python 3.9 or later and uses the standard library. Run the installer from a checkout.
@@ -50,7 +52,7 @@ The same command is available through each installed skill's `scripts/workshop.p
 
 ## Explore the board
 
-Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture preserves the discovery timeline, including historical examples and their refinements. Design groups commands, outcomes, and invariants around aggregate boundaries. Context groups definitions by their established context.
+Use the stage tabs to switch among **Overview**, **Discovery**, **Big Picture**, **Process**, **Design**, and **Context**. Each view has its own camera. Big Picture preserves the discovery timeline, including historical examples and their refinements. Design groups commands, outcomes, and invariants around aggregate boundaries. Context maps responsibilities and exchanges between bounded contexts.
 
 In v2 workshops with scenarios, **Process** has two perspectives.
 
@@ -64,6 +66,8 @@ Open a command in Process to inspect its **Design** evidence, then use **View in
 A confirmed `exampleOccurrenceId` can move a historical example out of the Design canvas and into the shared event's business examples. A historical card that still has an independent role remains in Design. All original links and Big Picture cards remain available.
 
 Use **Show in** to switch views and **Copy link** to share a precise context. A recipient with a copy of the same board can append a fragment such as `#process/model/card-C1` or `#process/scenario-S1/occurrence-O104`. Use search, filters, and the minimap to explore large boards. **Workshop focus** resumes the current topic. Regenerate and refresh to see changes to the model.
+
+**Context → Map** shows bounded contexts and their recorded relationships. Select a context to inspect its responsibilities and definitions. Select an arrow to review decisions, questions, and evidence from scenarios. Choose a scenario to highlight the handoffs it uses, and follow an occurrence link to trace the exchange in Process. **Context → Cards** groups the detailed definitions. Try the [Podcast release example](examples/podcast-release.html#context) and compare release with and without promotion.
 
 Open **Legend** in the lower left and hover or focus a card type to highlight its cards. The board remembers whether the legend is open.
 
@@ -84,6 +88,7 @@ From the repository root, run one of these commands with your workshop model.
 python3 storm/workshop.py architecture/shopping-cart/model.json --check
 python3 storm/workshop.py architecture/shopping-cart/model.json --audit-process --scenario S1
 python3 storm/workshop.py architecture/shopping-cart/model.json --audit-design
+python3 storm/workshop.py examples/podcast-release.json --audit-context
 python3 storm/workshop.py architecture/shopping-cart/model.json --impact E4
 python3 storm/workshop.py architecture/shopping-cart/model.json --compare architecture/shopping-cart/previous.json
 ```
@@ -97,7 +102,7 @@ python3 storm/workshop.py architecture/order-pickup/model.json --migration-previ
 python3 storm/workshop.py architecture/order-pickup/model.json --migrate-v2 --output architecture/order-pickup/model-v2.json
 ```
 
-The process audit reports missing steps and chronology conflicts within each scope. The Design audit suggests checks for example mappings, open questions, ambiguous aggregate responsibilities, and reviews. Add `--previous path/to/model.json` to a Design audit to look for changed evidence on reviewed commands. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.
+The process audit reports missing steps and chronology conflicts within each scope. The Design audit suggests checks for example mappings, open questions, ambiguous aggregate responsibilities, and reviews. Add `--previous path/to/model.json` to a Design audit to look for changed evidence on reviewed commands. The Context audit flags potential gaps in responsibilities and handoffs, competing local meanings, and open questions. Impact shows the recorded paths through definitions, scenarios, and refinements. Comparison highlights scenarios to review when a saved model changes. The migration preview proposes candidates to inspect. Migration writes a separate v2 file and preserves known facts and identifiers.
 
 ## Develop
 
